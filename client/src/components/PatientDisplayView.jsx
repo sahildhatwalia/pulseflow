@@ -311,7 +311,10 @@ export function PatientDisplayView({
                 {inWaitingRoom.map((patient, index) => {
                   const queueRank = index + 1;
                   const isNext = index === 0;
-                  const elapsedWait = Math.max(1, Math.round((new Date() - new Date(patient.checkInTime)) / 60000));
+                  const arrivalTs = new Date(patient.arrivalTime || patient.checkInTime).getTime();
+                  const elapsedWait = Number.isFinite(arrivalTs)
+                    ? Math.max(0, Math.round((Date.now() - arrivalTs) / 60000))
+                    : 0;
 
                   return (
                     <div

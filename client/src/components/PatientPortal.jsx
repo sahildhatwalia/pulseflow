@@ -878,29 +878,39 @@ export function PatientPortal({ patients = [], departments = [], onCheckInSubmit
                 </div>
 
                 {/* Live Queue Position for Tracked Ticket */}
-                {deptWaitingPatients.findIndex(p => p.id === trackedPatient.id || p.displayToken === trackedPatient.displayToken) >= 0 && (
-                  <div className="bg-teal-50 dark:bg-cyan-950/40 border border-teal-200 dark:border-cyan-800/60 p-4 rounded-2xl flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center font-black font-mono text-lg shadow-sm">
-                        #{deptWaitingPatients.findIndex(p => p.id === trackedPatient.id || p.displayToken === trackedPatient.displayToken) + 1}
+                {(() => {
+                  const trackedDeptQueue = patients.filter(
+                    p => p.departmentId === (trackedPatient.departmentId || 'dept-ed') &&
+                         ['checked_in', 'in_triage', 'triage_completed', 'waiting_for_bed'].includes(p.status)
+                  ).sort((a, b) => (b.calculatedPriorityScore || 0) - (a.calculatedPriorityScore || 0));
+                  const trackedRankIdx = trackedDeptQueue.findIndex(
+                    p => p.id === trackedPatient.id || p.displayToken === trackedPatient.displayToken
+                  );
+                  if (trackedRankIdx < 0) return null;
+                  return (
+                    <div className="bg-teal-50 dark:bg-cyan-950/40 border border-teal-200 dark:border-cyan-800/60 p-4 rounded-2xl flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center font-black font-mono text-lg shadow-sm">
+                          #{trackedRankIdx + 1}
+                        </div>
+                        <div>
+                          <div className="text-xs font-black uppercase text-teal-800 dark:text-cyan-300">
+                            Current Queue Position
+                          </div>
+                          <div className="text-xs text-slate-600 dark:text-slate-400">
+                            {trackedRankIdx === 0
+                              ? 'You are next in queue for exam room assignment.'
+                              : `${trackedRankIdx} patient(s) currently ahead of you.`
+                            }
+                          </div>
+                        </div>
                       </div>
-                      <div>
-                        <div className="text-xs font-black uppercase text-teal-800 dark:text-cyan-300">
-                          Current Queue Position
-                        </div>
-                        <div className="text-xs text-slate-600 dark:text-slate-400">
-                          {deptWaitingPatients.findIndex(p => p.id === trackedPatient.id || p.displayToken === trackedPatient.displayToken) === 0
-                            ? 'You are next in queue for exam room assignment.'
-                            : `${deptWaitingPatients.findIndex(p => p.id === trackedPatient.id || p.displayToken === trackedPatient.displayToken)} patient(s) currently ahead of you.`
-                          }
-                        </div>
+                      <div className="text-right font-mono text-xs text-slate-500">
+                        Total Waiting: <strong className="text-slate-800 dark:text-slate-200">{trackedDeptQueue.length}</strong>
                       </div>
                     </div>
-                    <div className="text-right font-mono text-xs text-slate-500">
-                      Total Waiting: <strong className="text-slate-800 dark:text-slate-200">{deptWaitingPatients.length}</strong>
-                    </div>
-                  </div>
-                )}
+                  );
+                })()}
 
                 {/* Exam Room Assignment */}
                 {trackedPatient.assignedRoomName && (

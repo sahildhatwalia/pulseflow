@@ -31,9 +31,13 @@ class MongoDatabase {
         console.log('🌱 Seeding initial MongoDB data...');
         await this.seedInitialData();
       } else {
-        // Ensure all demo providers exist
+        // Ensure all demo providers exist without throwing duplicate id errors
         for (const prov of this.memoryDb.getProviders()) {
-          await Provider.updateOne({ email: prov.email }, { $set: prov }, { upsert: true });
+          await Provider.updateOne(
+            { $or: [{ email: prov.email }, { id: prov.id }] },
+            { $set: prov },
+            { upsert: true }
+          ).catch(() => {});
         }
       }
     } catch (err) {

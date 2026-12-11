@@ -373,9 +373,10 @@ export function StaffTriageView({
               const isDischarged = patient.status === 'discharged';
               const showPhi = showPhiMap[patient.id];
               const rank = getQueueRank(patient.id);
-              const elapsedMinutes = patient.arrivalTime 
-                ? Math.max(0, Math.floor((Date.now() - new Date(patient.arrivalTime).getTime()) / 60000)) 
-                : 10;
+              const parsedArrival = patient.arrivalTime ? new Date(patient.arrivalTime).getTime() : NaN;
+              const elapsedMinutes = Number.isFinite(parsedArrival)
+                ? Math.max(0, Math.floor((Date.now() - parsedArrival) / 60000))
+                : 0;
 
               return (
                 <div
@@ -541,7 +542,7 @@ export function StaffTriageView({
                           </div>
                           
                           <div className="mt-1 flex items-center justify-between w-full text-[10px] text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-200/60 dark:border-slate-800">
-                            <span>Lobby: <strong className="text-slate-700 dark:text-slate-300 font-mono">{elapsedWait}m</strong></span>
+                            <span>Lobby: <strong className="text-slate-700 dark:text-slate-300 font-mono">{elapsedMinutes}m</strong></span>
                             <span>Score: <strong className="text-teal-700 dark:text-cyan-400 font-mono">{patient.calculatedPriorityScore || 0}</strong></span>
                           </div>
                         </div>

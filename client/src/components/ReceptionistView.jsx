@@ -319,7 +319,10 @@ export function ReceptionistView({
                   {inWaiting.map((p, idx) => {
                     const queueRank = idx + 1;
                     const isNext = idx === 0;
-                    const elapsedWait = Math.max(1, Math.round((new Date() - new Date(p.checkInTime)) / 60000));
+                    const arrivalTs = new Date(p.arrivalTime || p.checkInTime).getTime();
+                    const elapsedWait = Number.isFinite(arrivalTs)
+                      ? Math.max(0, Math.round((Date.now() - arrivalTs) / 60000))
+                      : 0;
                     return (
                       <div key={p.id} className={`grid grid-cols-12 px-5 py-3.5 items-center transition-colors ${
                         isNext ? 'bg-teal-50/70 dark:bg-cyan-950/20 border-l-4 border-teal-500' : 'hover:bg-slate-50 dark:hover:bg-slate-800/30'

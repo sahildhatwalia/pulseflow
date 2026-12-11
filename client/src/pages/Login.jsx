@@ -171,11 +171,18 @@ export default function Login() {
             {DEMO_ROLES.map(role => {
               const isSelected = selectedRole.id === role.id;
               return (
-                <button
+                <div
                   key={role.id}
-                  type="button"
+                  role="button"
+                  tabIndex={0}
                   onClick={() => selectRole(role)}
                   onDoubleClick={() => instantLogin(role)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      selectRole(role);
+                    }
+                  }}
                   className={`flex flex-col items-start gap-1 p-2.5 rounded-xl border text-left transition-all cursor-pointer relative group ${
                     isSelected ? role.borderActive : role.borderIdle
                   }`}
@@ -188,7 +195,7 @@ export default function Login() {
                         e.stopPropagation();
                         instantLogin(role);
                       }}
-                      className="opacity-0 group-hover:opacity-100 text-[10px] bg-teal-600 text-white px-1.5 py-0.5 rounded font-bold transition-opacity shadow-xs"
+                      className="opacity-0 group-hover:opacity-100 text-[10px] bg-teal-600 text-white px-1.5 py-0.5 rounded font-bold transition-opacity shadow-xs cursor-pointer"
                       title="Instant Sign In as this role"
                     >
                       Login →
@@ -202,7 +209,7 @@ export default function Login() {
                       {role.desc}
                     </div>
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>
