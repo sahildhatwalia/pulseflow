@@ -308,12 +308,12 @@ export function ReceptionistView({
                   <p className="font-semibold text-slate-600 dark:text-slate-300">No patients currently waiting.</p>
                 </div>
               ) : (
-                <div className="divide-y divide-slate-100 dark:divide-slate-800/70">
-                  <div className="grid grid-cols-12 px-5 py-2.5 bg-slate-100/80 dark:bg-slate-950 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                    <div className="col-span-2 sm:col-span-2">Queue #</div>
+                <div className="divide-y divide-slate-100 dark:divide-slate-800/70 overflow-x-auto">
+                  <div className="grid grid-cols-12 px-4 sm:px-5 py-2.5 bg-slate-100/80 dark:bg-slate-950 text-[10px] font-bold uppercase tracking-wider text-slate-500 min-w-[500px]">
+                    <div className="col-span-2">Queue #</div>
                     <div className="col-span-3 sm:col-span-2">Ticket</div>
-                    <div className="col-span-4 sm:col-span-4">Care Stage</div>
-                    <div className="col-span-2 sm:col-span-2 text-right">Est. Wait</div>
+                    <div className="col-span-4">Care Stage</div>
+                    <div className="col-span-2 text-right">Est. Wait</div>
                     <div className="col-span-1 sm:col-span-2 text-right">Trend</div>
                   </div>
                   {inWaiting.map((p, idx) => {
@@ -324,7 +324,7 @@ export function ReceptionistView({
                       ? Math.max(0, Math.round((Date.now() - arrivalTs) / 60000))
                       : 0;
                     return (
-                      <div key={p.id} className={`grid grid-cols-12 px-5 py-3.5 items-center transition-colors ${
+                      <div key={p.id} className={`grid grid-cols-12 px-4 sm:px-5 py-3.5 items-center transition-colors min-w-[500px] ${
                         isNext ? 'bg-teal-50/70 dark:bg-cyan-950/20 border-l-4 border-teal-500' : 'hover:bg-slate-50 dark:hover:bg-slate-800/30'
                       }`}>
                         {/* Queue Rank */}

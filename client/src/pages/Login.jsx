@@ -117,12 +117,12 @@ export default function Login() {
 
   return (
     <AuthLayout mode="login">
-      <div className="w-full max-w-md">
+      <div className="w-full max-w-xl">
 
         {/* ── Patient Quick Access Banner ──────────────────────────── */}
-        <div className="mb-5 bg-gradient-to-r from-teal-50 to-cyan-50 dark:from-teal-950/40 dark:to-cyan-950/40 border border-teal-200 dark:border-teal-800/60 rounded-2xl p-4 flex items-center justify-between gap-3">
+        <div className="mb-5 bg-gradient-to-r from-teal-50 to-cyan-50 dark:from-teal-950/40 dark:to-cyan-950/40 border border-teal-200 dark:border-teal-800/60 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-xs">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-teal-100 dark:bg-teal-900/60 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-teal-100 dark:bg-teal-900/60 flex items-center justify-center shrink-0">
               <span className="text-lg">🧑‍🤝‍🧑</span>
             </div>
             <div>
@@ -149,25 +149,25 @@ export default function Login() {
             <span>•</span>
             <span>Level 1 Trauma</span>
           </div>
-          <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight mt-0.5">
+          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight mt-0.5">
             Hospital Queue Prediction System
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
             Real-time wait time forecasting, patient triage &amp; queue telemetry
           </p>
         </div>
 
         {/* ── Role selector grid ───────────────────────────────────── */}
         <div className="mb-5">
-          <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center justify-between mb-2.5">
             <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
               Select Demo Identity
             </p>
-            <span className="text-[10px] text-teal-600 dark:text-cyan-400 font-semibold">
-              1-Click Instant Sign-In
+            <span className="text-[11px] text-teal-600 dark:text-cyan-400 font-semibold">
+              Click card to select · Click &ldquo;Login →&rdquo; for instant sign-in
             </span>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
             {DEMO_ROLES.map(role => {
               const isSelected = selectedRole.id === role.id;
               return (
@@ -183,7 +183,7 @@ export default function Login() {
                       selectRole(role);
                     }
                   }}
-                  className={`flex flex-col items-start gap-1 p-2.5 rounded-xl border text-left transition-all cursor-pointer relative group ${
+                  className={`flex flex-col justify-between gap-2 p-3 rounded-xl border text-left transition-all cursor-pointer relative group ${
                     isSelected ? role.borderActive : role.borderIdle
                   }`}
                 >
@@ -195,7 +195,9 @@ export default function Login() {
                         e.stopPropagation();
                         instantLogin(role);
                       }}
-                      className="opacity-0 group-hover:opacity-100 text-[10px] bg-teal-600 text-white px-1.5 py-0.5 rounded font-bold transition-opacity shadow-xs cursor-pointer"
+                      className={`text-[10px] bg-teal-600 hover:bg-teal-500 text-white px-2 py-0.5 rounded-md font-bold transition-opacity shadow-xs cursor-pointer ${
+                        isSelected ? 'opacity-100' : 'opacity-80 sm:opacity-0 sm:group-hover:opacity-100'
+                      }`}
                       title="Instant Sign In as this role"
                     >
                       Login →
@@ -205,7 +207,7 @@ export default function Login() {
                     <div className="text-xs font-extrabold text-slate-900 dark:text-white leading-tight">
                       {role.label}
                     </div>
-                    <div className="text-[9px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug line-clamp-2">
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-snug line-clamp-2">
                       {role.desc}
                     </div>
                   </div>

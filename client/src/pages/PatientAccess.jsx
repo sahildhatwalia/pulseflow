@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   Activity, Search, Clock, ArrowRight, MapPin, Heart, ShieldCheck,
   AlertTriangle, Loader2, ChevronRight, UserCheck, CheckCircle2,
-  DoorOpen, Stethoscope, Bell,
+  DoorOpen, Stethoscope, Bell, Sun, Moon, Users,
 } from 'lucide-react';
 import { publicTrackTicket, publicGetWaitTimes } from '../services/api.js';
 
@@ -75,6 +75,14 @@ export default function PatientAccess() {
   const [waitTimes, setWaitTimes] = useState([]);
   const [waitLoading, setWaitLoading] = useState(true);
   const [waitError, setWaitError] = useState('');
+  const [theme, setTheme] = useState(() => localStorage.getItem('pulseflow-theme') || 'light');
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === 'dark') root.classList.add('dark');
+    else root.classList.remove('dark');
+    localStorage.setItem('pulseflow-theme', theme);
+  }, [theme]);
 
   // Auto-load wait times on mount
   useEffect(() => {
@@ -117,12 +125,37 @@ export default function PatientAccess() {
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
 
       {/* ─── Hero Section ─────────────────────────────────────────────── */}
-      <header className="relative overflow-hidden bg-gradient-to-br from-teal-600 via-cyan-600 to-sky-500 dark:from-teal-800 dark:via-cyan-900 dark:to-sky-900">
+      <header className="relative overflow-hidden bg-gradient-to-br from-teal-600 via-cyan-600 to-sky-500 dark:from-teal-900 dark:via-cyan-950 dark:to-slate-900">
         {/* Decorative blobs */}
         <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-white/10 blur-3xl" />
         <div className="absolute -bottom-16 -left-16 w-56 h-56 rounded-full bg-teal-400/20 blur-2xl" />
 
-        <div className="relative max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-16 text-center">
+        {/* Top quick utility bar */}
+        <div className="relative max-w-5xl mx-auto px-4 sm:px-6 pt-4 flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-2 text-xs font-bold text-white/90 bg-white/15 backdrop-blur-sm px-3 py-1 rounded-full border border-white/15">
+            <span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse" />
+            St. Jude Health Network · Public Lobby
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setTheme(t => (t === 'dark' ? 'light' : 'dark'))}
+              className="p-2 rounded-xl bg-white/15 hover:bg-white/25 text-white backdrop-blur-sm border border-white/15 transition-colors cursor-pointer"
+              title="Toggle Light / Dark Mode"
+            >
+              {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4 text-white" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/login')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white text-teal-800 hover:bg-teal-50 text-xs font-bold shadow-sm transition-colors cursor-pointer"
+            >
+              Staff / Portal Login <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+
+        <div className="relative max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-14 text-center">
           {/* Logo */}
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-white/20 backdrop-blur-sm shadow-lg ring-4 ring-white/10 mb-6">
             <Activity className="w-8 h-8 text-white stroke-[2.5]" />
@@ -210,7 +243,7 @@ export default function PatientAccess() {
                   <div>
                     <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Ticket</span>
                     <p className="text-xl font-extrabold font-mono text-slate-900 dark:text-white tracking-wider">
-                      {ticketData.trackingToken || ticketData.token || ticketInput}
+                      {ticketData.displayToken || ticketData.trackingToken || ticketData.token || ticketInput}
                     </p>
                   </div>
                   <span className={`inline-flex items-center px-3 py-1.5 rounded-full text-xs font-bold border ${STATUS_COLOR[ticketData.status] || DEFAULT_STATUS_COLOR}`}>
@@ -220,23 +253,23 @@ export default function PatientAccess() {
 
                 {/* Quick info grid */}
                 <div className="grid grid-cols-2 gap-3">
-                  {ticketData.estimatedWait != null && (
-                    <div className="bg-slate-50 dark:bg-slate-800/60 rounded-xl p-3">
+                  {(ticketData.estimatedWaitMinutes != null || ticketData.estimatedWait != null) && (
+                    <div className="bg-slate-50 dark:bg-slate-800/60 rounded-xl p-3 border border-slate-100 dark:border-slate-800">
                       <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium mb-1">
-                        <Clock className="w-3.5 h-3.5" /> Est. Wait
+                        <Clock className="w-3.5 h-3.5 text-teal-600 dark:text-cyan-400" /> Predicted Wait
                       </div>
-                      <p className="text-2xl font-extrabold text-slate-900 dark:text-white">
-                        {ticketData.estimatedWait}<span className="text-sm font-semibold text-slate-400 ml-1">min</span>
+                      <p className="text-2xl font-extrabold font-mono text-slate-900 dark:text-white">
+                        ~{ticketData.estimatedWaitMinutes ?? ticketData.estimatedWait}<span className="text-sm font-sans font-semibold text-slate-400 ml-1">min</span>
                       </p>
                     </div>
                   )}
-                  {ticketData.room && (
-                    <div className="bg-slate-50 dark:bg-slate-800/60 rounded-xl p-3">
+                  {(ticketData.assignedRoomName || ticketData.room) && (
+                    <div className="bg-slate-50 dark:bg-slate-800/60 rounded-xl p-3 border border-slate-100 dark:border-slate-800">
                       <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium mb-1">
-                        <MapPin className="w-3.5 h-3.5" /> Assigned Room
+                        <MapPin className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> Assigned Room
                       </div>
-                      <p className="text-2xl font-extrabold text-slate-900 dark:text-white">
-                        {ticketData.room}
+                      <p className="text-lg font-extrabold text-slate-900 dark:text-white truncate">
+                        {ticketData.assignedRoomName || ticketData.room}
                       </p>
                     </div>
                   )}
@@ -346,42 +379,47 @@ export default function PatientAccess() {
               {!waitLoading && !waitError && waitTimes.length > 0 && (
                 <div className="space-y-3">
                   {waitTimes.map((dept, i) => {
-                    const surge = getSurgeBadge(dept.surgeLevel);
+                    const surge = getSurgeBadge(dept.surgeStatus || dept.surgeLevel);
+                    const totalBeds = dept.totalBeds ?? dept.beds?.total ?? dept.bedsTotal;
+                    const availableBeds = totalBeds != null && dept.occupiedBeds != null
+                      ? Math.max(0, totalBeds - dept.occupiedBeds)
+                      : (dept.beds?.available ?? dept.bedsAvailable);
+                    const physicians = dept.activePhysicians ?? dept.physicians ?? dept.physicianCount;
+                    const avgWait = dept.averageWaitMinutes ?? dept.avgWait ?? dept.averageWait;
                     return (
                       <div
                         key={dept.code || dept.id || i}
-                        className="flex items-center gap-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 hover:border-slate-200 dark:hover:border-slate-700 transition-colors"
+                        className="flex items-center gap-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 hover:border-teal-200 dark:hover:border-cyan-800/60 transition-colors"
                       >
                         {/* Department info */}
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-mono text-xs font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/50 px-2 py-0.5 rounded-md">
+                            <span className="font-mono text-xs font-bold text-teal-700 dark:text-cyan-300 bg-teal-50 dark:bg-cyan-950/60 px-2 py-0.5 rounded-md border border-teal-200/60 dark:border-cyan-800/50">
                               {dept.code || dept.departmentCode}
                             </span>
                             <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full ${surge.cls}`}>
                               {surge.emoji} {surge.label}
                             </span>
+                            {dept.queueCount != null && (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                <Users className="w-3 h-3" /> {dept.queueCount} in queue
+                              </span>
+                            )}
                           </div>
-                          <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 mt-1 truncate">
+                          <p className="text-sm font-bold text-slate-800 dark:text-slate-100 mt-1 truncate">
                             {dept.name || dept.departmentName}
                           </p>
                           <div className="flex items-center gap-3 mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-                            {dept.beds != null && (
+                            {totalBeds != null && (
                               <span className="flex items-center gap-1">
                                 <DoorOpen className="w-3.5 h-3.5" />
-                                {dept.beds.available ?? dept.bedsAvailable ?? '—'}/{dept.beds.total ?? dept.bedsTotal ?? '—'} beds
+                                {availableBeds ?? '—'}/{totalBeds} beds open
                               </span>
                             )}
-                            {(dept.bedsAvailable != null && dept.beds == null) && (
-                              <span className="flex items-center gap-1">
-                                <DoorOpen className="w-3.5 h-3.5" />
-                                {dept.bedsAvailable}/{dept.bedsTotal} beds
-                              </span>
-                            )}
-                            {(dept.physicians != null || dept.physicianCount != null) && (
+                            {physicians != null && (
                               <span className="flex items-center gap-1">
                                 <Stethoscope className="w-3.5 h-3.5" />
-                                {dept.physicians ?? dept.physicianCount} physicians
+                                {physicians} physicians
                               </span>
                             )}
                           </div>
@@ -389,8 +427,8 @@ export default function PatientAccess() {
 
                         {/* Wait time big number */}
                         <div className="text-right shrink-0">
-                          <p className="text-3xl font-extrabold text-slate-900 dark:text-white leading-none">
-                            {dept.avgWait ?? dept.averageWait ?? '—'}
+                          <p className="text-3xl font-extrabold font-mono text-teal-700 dark:text-cyan-300 leading-none">
+                            {avgWait ?? '—'}
                           </p>
                           <p className="text-xs font-medium text-slate-400 dark:text-slate-500 mt-0.5">min avg</p>
                         </div>
@@ -468,7 +506,7 @@ export default function PatientAccess() {
               </div>
               <div className="space-y-3 text-sm text-slate-600 dark:text-slate-400">
                 <p>
-                  PulseFlow complies with <strong className="text-slate-700 dark:text-slate-200">HIPAA</strong> (Health Insurance Portability and Accountability Act) and all applicable healthcare privacy regulations.
+                  Hospital Queue Prediction System complies with <strong className="text-slate-700 dark:text-slate-200">HIPAA</strong> (Health Insurance Portability and Accountability Act) and all applicable healthcare privacy regulations.
                 </p>
                 <p>
                   Ticket tracking uses anonymized tokens — no personal health information is displayed publicly. All data is encrypted in transit and at rest.
@@ -485,7 +523,7 @@ export default function PatientAccess() {
         {/* Footer */}
         <footer className="mt-10 text-center">
           <p className="text-xs text-slate-400 dark:text-slate-500">
-            © {new Date().getFullYear()} PulseFlow Health Systems · All rights reserved · Protected under HIPAA
+            © {new Date().getFullYear()} Hospital Queue Prediction System · St. Jude Health Network · Protected under HIPAA
           </p>
         </footer>
       </main>

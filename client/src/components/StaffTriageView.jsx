@@ -390,7 +390,7 @@ export function StaffTriageView({
                       ? 'bg-red-50/60 dark:bg-red-950/30 border-l-4 border-red-500'
                       : patient.esiLevel === 2
                       ? 'bg-orange-50/50 dark:bg-orange-950/20 border-l-4 border-orange-500'
-                      : 'hover:bg-slate-50/60 dark:hover:bg-slate-850'
+                      : 'hover:bg-slate-50/60 dark:hover:bg-slate-800/40'
                   }`}
                 >
                   <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">

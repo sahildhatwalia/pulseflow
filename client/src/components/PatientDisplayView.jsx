@@ -299,13 +299,13 @@ export function PatientDisplayView({
                 </p>
               </div>
             ) : (
-              <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                <div className="grid grid-cols-12 px-6 py-3 bg-slate-100/90 dark:bg-slate-950 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                  <div className="col-span-2 sm:col-span-2">Queue Pos</div>
+              <div className="divide-y divide-slate-100 dark:divide-slate-800/80 overflow-x-auto">
+                <div className="grid grid-cols-12 px-4 sm:px-6 py-3 bg-slate-100/90 dark:bg-slate-950 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 min-w-[520px]">
+                  <div className="col-span-2">Pos</div>
                   <div className="col-span-3 sm:col-span-2">Ticket #</div>
-                  <div className="col-span-3 sm:col-span-3">Care Stage</div>
-                  <div className="col-span-2 sm:col-span-3 text-right">Predicted Wait</div>
-                  <div className="col-span-2 sm:col-span-2 text-right">Trend</div>
+                  <div className="col-span-4">Care Stage</div>
+                  <div className="col-span-2 text-right">Wait</div>
+                  <div className="col-span-1 sm:col-span-2 text-right">Trend</div>
                 </div>
 
                 {inWaitingRoom.map((patient, index) => {
@@ -319,14 +319,14 @@ export function PatientDisplayView({
                   return (
                     <div
                       key={patient.id}
-                      className={`grid grid-cols-12 px-6 py-3.5 items-center transition-colors ${
+                      className={`grid grid-cols-12 px-4 sm:px-6 py-3.5 items-center transition-colors min-w-[520px] ${
                         isNext 
                           ? 'bg-teal-50/80 hover:bg-teal-50 dark:bg-cyan-950/40 dark:hover:bg-cyan-950/50 border-l-4 border-teal-600 dark:border-cyan-400' 
                           : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40'
                       }`}
                     >
                       {/* Queue Pos */}
-                      <div className="col-span-2 sm:col-span-2 flex items-center gap-1.5">
+                      <div className="col-span-2 flex items-center gap-1.5">
                         <span className={`inline-flex items-center justify-center font-black font-mono px-2 py-0.5 rounded text-xs ${
                           isNext
                             ? 'bg-teal-600 text-white shadow-xs'
@@ -351,7 +351,7 @@ export function PatientDisplayView({
                       </div>
 
                       {/* Current Stage */}
-                      <div className="col-span-3 sm:col-span-3">
+                      <div className="col-span-4">
                         <span className={`px-2.5 py-1 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 ${
                           patient.status === 'in_triage' ? 'bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800/60' :
                           patient.status === 'triage_completed' ? 'bg-indigo-100 text-indigo-900 border border-indigo-300 dark:bg-indigo-950 dark:text-indigo-300 dark:border-indigo-800/60' :
@@ -367,7 +367,7 @@ export function PatientDisplayView({
                       </div>
 
                       {/* Est Wait */}
-                      <div className="col-span-2 sm:col-span-3 text-right">
+                      <div className="col-span-2 text-right">
                         <span className="font-mono text-base md:text-lg font-black text-teal-700 dark:text-cyan-400">
                           ~{patient.estimatedWaitMinutes}
                         </span>
@@ -375,7 +375,7 @@ export function PatientDisplayView({
                       </div>
 
                       {/* Trend */}
-                      <div className="col-span-2 sm:col-span-2 text-right">
+                      <div className="col-span-1 sm:col-span-2 text-right">
                         <span className={`inline-flex items-center gap-1 text-xs font-semibold ${
                           patient.waitTrend === 'falling' ? 'text-emerald-600 dark:text-emerald-400' :
                           patient.waitTrend === 'rising' ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'

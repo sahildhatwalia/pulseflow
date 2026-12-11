@@ -172,7 +172,7 @@ export function AdminOverrideView({
                       className={`p-4 flex items-center justify-between gap-4 transition-colors ${
                         isOverridden
                           ? 'bg-amber-50/70 dark:bg-amber-950/20 border-l-4 border-amber-500'
-                          : 'hover:bg-slate-50/80 dark:hover:bg-slate-850'
+                          : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/50'
                       }`}
                     >
                       <div className="flex items-center gap-3">

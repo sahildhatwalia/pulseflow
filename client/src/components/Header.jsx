@@ -131,37 +131,6 @@ export function Header({
               </>
             )}
           </div>
-
-          {/* Quick Real-Time Simulator Triggers - Hidden for Patients */}
-          {user?.role !== 'Patient' && (
-            <div className="flex items-center gap-1">
-              <button
-                onClick={() => onSimulate('ambulance')}
-                disabled={simulating}
-                className="flex items-center gap-1 px-2.5 py-1 rounded bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 dark:bg-rose-950/80 dark:hover:bg-rose-900 dark:border-rose-700/60 dark:text-rose-200 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer shadow-2xs"
-                title="Simulate inbound critical ambulance (ESI 1) to test real-time Socket.io push"
-              >
-                <Ambulance className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
-                <span className="hidden sm:inline">+ EMS Ambulance</span>
-              </button>
-              <button
-                onClick={() => onSimulate('walkin')}
-                disabled={simulating}
-                className="flex items-center gap-1 px-2.5 py-1 rounded bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 dark:bg-amber-950/80 dark:hover:bg-amber-900 dark:border-amber-700/60 dark:text-amber-200 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer shadow-2xs"
-                title="Simulate walk-in emergent patient (ESI 2)"
-              >
-                <UserPlus className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                <span className="hidden sm:inline">+ Walk-in</span>
-              </button>
-              <button
-                onClick={onReset}
-                className="p-1 rounded bg-slate-100 hover:bg-slate-200 border border-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition-colors cursor-pointer"
-                title="Reset system to initial seed data"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
         </div>
       </div>
 
@@ -169,15 +138,15 @@ export function Header({
       <div className="px-4 py-3 max-w-7xl mx-auto flex items-center justify-between gap-4 flex-wrap">
         {/* Brand */}
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-teal-600 via-cyan-600 to-sky-500 flex items-center justify-center shadow-md shadow-teal-500/20 ring-1 ring-white/20">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-teal-600 via-cyan-600 to-sky-500 flex items-center justify-center shadow-md shadow-teal-500/20 ring-1 ring-white/20 shrink-0">
             <Activity className="w-6 h-6 text-white stroke-[2.5]" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white font-sans">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white font-sans">
                 Hospital Queue Prediction System
               </h1>
-              <span className="text-xs bg-teal-50 text-teal-700 border border-teal-200 dark:bg-cyan-950 dark:text-cyan-300 dark:border-cyan-800/80 px-2 py-0.5 rounded font-mono font-semibold">
+              <span className="text-[11px] bg-teal-50 text-teal-700 border border-teal-200 dark:bg-cyan-950 dark:text-cyan-300 dark:border-cyan-800/80 px-2 py-0.5 rounded font-mono font-semibold">
                 Predictive AI Engine
               </span>
             </div>
@@ -187,11 +156,8 @@ export function Header({
           </div>
         </div>
 
-        {/* Department Switcher */}
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider hidden sm:inline">
-            Clinical Unit:
-          </span>
+        {/* Right Controls: Department Switcher + Quick Simulation Triggers */}
+        <div className="flex items-center gap-2.5 flex-wrap">
           <div className="flex items-center bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs">
             {departments.map((dept) => (
               <button
@@ -204,22 +170,43 @@ export function Header({
                 }`}
               >
                 <span>{dept.code}</span>
-                <span className="hidden md:inline ml-1 text-[11px] opacity-80">({dept.name.split(' ')[0]})</span>
+                <span className="hidden xl:inline ml-1 text-[11px] opacity-80">({dept.name.split(' ')[0]})</span>
                 {dept.isDiverting && (
                   <span className="ml-1.5 w-1.5 h-1.5 rounded-full bg-rose-500 inline-block animate-pulse" title="Diverting" />
                 )}
               </button>
             ))}
           </div>
-        </div>
 
-        {/* WHO IS THIS USER — role identity badge */}
-        <div className={`flex items-center gap-2.5 px-3.5 py-1.5 rounded-xl border font-semibold text-xs shadow-xs ${roleBadge.color}`}>
-          <span className="text-base">{roleBadge.icon}</span>
-          <div className="hidden sm:block">
-            <div className="text-[9px] uppercase tracking-widest opacity-60 font-bold leading-tight">Signed in as</div>
-            <div className="font-extrabold leading-tight">{roleBadge.label} — {user?.name || 'User'}</div>
-          </div>
+          {user?.role !== 'Patient' && (
+            <div className="flex items-center gap-1.5 pl-2 border-l border-slate-200 dark:border-slate-800">
+              <button
+                onClick={() => onSimulate('ambulance')}
+                disabled={simulating}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 dark:bg-rose-950/80 dark:hover:bg-rose-900 dark:border-rose-700/60 dark:text-rose-200 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer shadow-2xs"
+                title="Simulate inbound critical ambulance (ESI 1) to test real-time Socket.io push"
+              >
+                <Ambulance className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                <span className="hidden sm:inline">+ EMS</span>
+              </button>
+              <button
+                onClick={() => onSimulate('walkin')}
+                disabled={simulating}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 dark:bg-amber-950/80 dark:hover:bg-amber-900 dark:border-amber-700/60 dark:text-amber-200 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer shadow-2xs"
+                title="Simulate walk-in emergent patient (ESI 2)"
+              >
+                <UserPlus className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                <span className="hidden sm:inline">+ Walk-in</span>
+              </button>
+              <button
+                onClick={onReset}
+                className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                title="Reset system to initial seed data"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

@@ -405,17 +405,17 @@ export function PatientPortal({ patients = [], departments = [], onCheckInSubmit
 
       {/* ── TOP HEADER ────────────────────────────────────────────────────── */}
       <header className="sticky top-0 z-40 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/95 backdrop-blur shadow-xs">
-        <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
           
           {/* Brand */}
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-teal-600 via-cyan-600 to-sky-500 flex items-center justify-center shadow-md ring-1 ring-white/20">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-teal-600 via-cyan-600 to-sky-500 flex items-center justify-center shadow-md ring-1 ring-white/20 shrink-0">
               <Activity className="w-5 h-5 text-white stroke-[2.5]" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-lg font-black tracking-tight text-slate-900 dark:text-white">Hospital Queue Prediction System</span>
-                <span className="text-[10px] font-bold bg-teal-50 text-teal-700 dark:bg-cyan-950 dark:text-cyan-300 border border-teal-200 dark:border-cyan-800/70 px-2 py-0.5 rounded-full">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-base sm:text-lg font-black tracking-tight text-slate-900 dark:text-white truncate">Hospital Queue Prediction System</span>
+                <span className="text-[10px] font-bold bg-teal-50 text-teal-700 dark:bg-cyan-950 dark:text-cyan-300 border border-teal-200 dark:border-cyan-800/70 px-2 py-0.5 rounded-full shrink-0">
                   Patient Portal
                 </span>
               </div>
@@ -424,7 +424,7 @@ export function PatientPortal({ patients = [], departments = [], onCheckInSubmit
           </div>
 
           {/* User Controls */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 ml-auto">
             <HospitalRoleSwitcher />
             <button
               onClick={() => setTheme(t => t === 'dark' ? 'light' : 'dark')}
@@ -451,7 +451,7 @@ export function PatientPortal({ patients = [], departments = [], onCheckInSubmit
         </div>
 
         {/* Desktop Navigation Tabs */}
-        <div className="max-w-5xl mx-auto px-4 hidden sm:flex gap-1.5 pb-2 overflow-x-auto scrollbar-none">
+        <div className="max-w-6xl mx-auto px-4 hidden sm:flex gap-1.5 pb-2 overflow-x-auto scrollbar-none">
           {navItems.map(({ id, icon: Icon, label }) => (
             <button
               key={id}
@@ -470,7 +470,7 @@ export function PatientPortal({ patients = [], departments = [], onCheckInSubmit
       </header>
 
       {/* ── MAIN CONTENT ──────────────────────────────────────────────────── */}
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-6 pb-24 sm:pb-8">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6 pb-24 sm:pb-8">
 
         {/* ═════════════════════════════════════════════════════════════════ */}
         {/* TAB 1: OVERVIEW & ACTIVE CARE                                    */}
@@ -720,7 +720,7 @@ export function PatientPortal({ patients = [], departments = [], onCheckInSubmit
                   </button>
                   <button
                     onClick={() => setActiveSection('tracker')}
-                    className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 text-xs font-bold transition-all cursor-pointer"
+                    className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition-all cursor-pointer"
                   >
                     <Search className="w-4 h-4" />
                     <span>Look Up Existing Ticket</span>
