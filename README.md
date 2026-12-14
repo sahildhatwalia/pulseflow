@@ -8,9 +8,9 @@
 
 PulseFlow is structured as a single-repository Express + Vite React 19 application:
 
-- **Frontend (`client/src/`)**: React 19 + Vite 8 + Tailwind CSS v4 + React Router v7 (`lazy`-loaded routes) + Recharts + Motion (`prefers-reduced-motion` aware) + Socket.io Client.
-  - **Design System (`client/src/components/ui/`)**: Semantic ESI 1–5 tokens (`1` Red, `2` Orange, `3` Amber, `4` Green, `5` Blue), `Inter` + `JetBrains Mono` (`tabular-nums`), light/dark theme (`ThemeProvider`), and 15+ accessible UI primitives.
-  - **Indian Hospital & Elder Accessibility (`client/src/context/LanguageContext.jsx`)**: Live translation switcher (`English`, `हिन्दी`, `मराठी`, `தமிழ்`, `বাংলা`), **Senior Citizen Mode (60+)** typography boost, **108 / 112** emergency callouts, ABHA ID optional intake, and Web Speech API (`speechSynthesis`) voice readout.
+- **Frontend (`client/src/`)**: React 19 + Vite 8 + Tailwind CSS v4 + React Router v7 (`lazy`-loaded routes) + Recharts (staff analytics) + Socket.io Client.
+  - **Design System (`client/src/components/ui/`, `client/src/index.css`)**: CSS-variable light/dark themes (`#0f6b6b` / `#4fb8b0` primary, `#f7fbfa` / `#0e1b1d` canvas, flat `1px` bordered `16px` cards, `10px` controls, `999px` pills, `3px` accent focus ring), `Atkinson Hyperlegible` (`17px` base typography), `en-IN` 12-hour `am/pm` time formatting, centralized copy (`client/src/i18n/en.js`), and accessible UI primitives (`Button`, `Input`, `Select`, `Card`, `LevelPill`, `Meter`, `StatBox`, `Chip`, `BarChart`, `ThemeToggle`, `Header`, `Footer`).
+  - **Public Patient Experience**: Unauthenticated Home / Check Token (`/`), Live Department Waits (`/departments` via `/public` Socket.io updates), and Plan Your Visit (`/plan-visit` hourly wait bar chart & best-arrival tip).
 - **Backend (`server/src/`)**: Node.js + Express 4 + Socket.io 4 + Mongoose 9 + `bcryptjs` + `jsonwebtoken` + `zod` + `helmet` + `cors` + `express-rate-limit` + `groq-sdk`.
   - **Database Layer (`server/src/db-mongo.js` & `server/src/db.js`)**: Indexed Mongoose models with atomic conditional/transactional exam bay locks to prevent double-booking, plus automatic fallback to an in-memory hospital store when MongoDB is unavailable.
   - **AI & Wait-Time Engine (`server/src/ai.js`, `server/src/predictionEngine.js`)**: Zero-PHI Groq LLM triage suggestions validated by Zod (with 8s timeout, single retry, and deterministic clinical rule-based fallback) paired with dynamic ESI + physician velocity + bed saturation wait-time recalculation.
@@ -21,10 +21,11 @@ PulseFlow is structured as a single-repository Express + Vite React 19 applicati
 
 | Screen | Placeholder |
 |---|---|
-| Command Dashboard | `![Dashboard Screenshot](./docs/screenshots/dashboard.png)` |
-| Live Queue (Table & Kanban) | `![Live Queue Screenshot](./docs/screenshots/live-queue.png)` |
-| Intake & AI Triage Assistant | `![AI Triage Screenshot](./docs/screenshots/intake-triage.png)` |
-| Public Multilingual Lobby Board | `![Public Lobby Screenshot](./docs/screenshots/lobby-display.png)` |
+| Public Home / Check Token (`/`) | `![Check Token Screenshot](./docs/screenshots/public-home.png)` |
+| Live Department Waits (`/departments`) | `![Department Waits Screenshot](./docs/screenshots/department-waits.png)` |
+| Plan Your Visit (`/plan-visit`) | `![Plan Visit Screenshot](./docs/screenshots/plan-visit.png)` |
+| Staff Command Dashboard (`/dashboard`) | `![Dashboard Screenshot](./docs/screenshots/dashboard.png)` |
+| Live Queue & Intake (`/queue`, `/intake`) | `![Live Queue Screenshot](./docs/screenshots/live-queue.png)` |
 
 ---
 
@@ -88,7 +89,7 @@ All pre-seeded accounts use `bcryptjs`-hashed passwords. Demo password for every
 | **Urgent Care Staff** | `staff@pulseflow.health` | Clinical queue & triage workflow (`dept-uc`) |
 | **Patient** | `patient@pulseflow.health` | Patient Care Portal (`/portal`), personal token tracking, self check-in |
 
-Public unauthenticated lobby & token tracker: **`/patient`**
+Entry page: **`/`** (and `/login`) · Public unauthenticated pages: **`/check-token`** (Check token), **`/departments`** (Department waits), **`/plan-visit`** (Plan your visit), and **`/patient`** (alias)
 
 ---
 
@@ -97,8 +98,12 @@ Public unauthenticated lobby & token tracker: **`/patient`**
 ### Public Endpoints (Zero PHI)
 | Method | Endpoint | Description |
 |---|---|---|
-| `GET` | `/api/public/wait-times` | Department wait times, open bay counts, surge levels |
-| `GET` | `/api/public/track/:token` | De-identified status, care stage, and predicted wait for a token |
+| `GET` | `/api/public/queue/:token` | Sanitized queue status, department, `nowServing`, `patientsAhead`, `estimatedWaitMinutes`, and `room` |
+| `GET` | `/api/public/departments` | Live department wait times, `nowServing`, waiting count, `roomLocation`, and `crowdLevel` |
+| `GET` | `/api/public/predict?dept=OPD` | Aggregated hourly wait predictions (`8 am – 8 pm`), quietest hour highlight, and visit tip |
+| `GET` | `/api/public/samples` | Active non-PHI sample token chips for quick token lookup |
+| `GET` | `/api/public/wait-times` | Backward-compatible alias for `/api/public/departments` |
+| `GET` | `/api/public/track/:token` | Backward-compatible alias for `/api/public/queue/:token` |
 | `POST` | `/api/auth/login` | Email + bcrypt password authentication returning JWT |
 | `POST` | `/api/auth/register` | Validated onboarding registration returning JWT |
 
@@ -122,6 +127,6 @@ Public unauthenticated lobby & token tracker: **`/patient`**
 | `POST` | `/api/simulate-arrival` | Clinical roles | Simulate inbound 108 EMS or urgent walk-in patient |
 | `POST` | `/api/reset-data` | Administrator | Re-seed initial hospital dataset |
 
-### Socket.io Events (JWT Authenticated Handshake)
-- **Room scoping**: Connections join `facility:<facilityId>`.
-- **Server → Client**: `queue:sync`, `queue:updated`, `patient:created`, `room:assigned`, `override:applied`, `patient:called`.
+### Socket.io Events
+- **Staff Namespace (`/`, JWT Authenticated Handshake)**: Connections join `facility:<facilityId>` and receive `queue:sync`, `queue:updated`, `patient:created`, `room:assigned`, `override:applied`, `patient:called`.
+- **Public Lobby Namespace (`/public`, Zero PHI)**: Unauthenticated visitors receive `departments:updated` whenever department queues or wait times recalculate.

@@ -121,17 +121,17 @@ export default function Onboarding() {
     <AuthLayout mode="onboarding">
       <div className="w-full max-w-xl space-y-6">
         <div>
-          <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+          <h2 className="text-[28px] font-bold text-ink tracking-tight">
             Hospital Account Registration
           </h2>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-[16px] text-muted mt-1">
             Complete the 3-step onboarding workflow to access PulseFlow.
           </p>
         </div>
 
         <Stepper steps={STEPS} currentStep={currentStep} />
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-surface mt-8">
+        <div className="bg-surface border border-line rounded-card p-6 mt-4">
           {serverError && (
             <Alert type="error" className="mb-4">
               {serverError}
@@ -332,7 +332,7 @@ export default function Onboarding() {
                   onChange={handleChange}
                   error={fieldErrors.facility}
                   options={[
-                    { value: 'indraprastha-delhi', label: 'Indraprastha Care Hospital — New Delhi' },
+                    { value: 'indraprastha-ludhiana', label: 'Indraprastha Care Hospital — Ludhiana Punjab' },
                     { value: 'apollo-gurugram', label: 'MedCity Emergency — Gurugram' },
                     { value: 'fortis-mumbai', label: 'Fortis Trauma Centre — Mumbai' },
                     { value: 'kims-bengaluru', label: 'KIMS Multi-Specialty — Bengaluru' },

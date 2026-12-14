@@ -1,7 +1,10 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { COPY_BY_LANG } from '../i18n/translations.js';
+import { EN_COPY } from '../i18n/en.js';
 
 export const SUPPORTED_LANGUAGES = [
   { code: 'en', label: 'English', nativeLabel: 'English', ttsLang: 'en-IN' },
+  { code: 'pa', label: 'Punjabi', nativeLabel: 'ਪੰਜਾਬੀ', ttsLang: 'pa-IN' },
   { code: 'hi', label: 'Hindi', nativeLabel: 'हिन्दी', ttsLang: 'hi-IN' },
   { code: 'mr', label: 'Marathi', nativeLabel: 'मराठी', ttsLang: 'mr-IN' },
   { code: 'ta', label: 'Tamil', nativeLabel: 'தமிழ்', ttsLang: 'ta-IN' },
@@ -10,8 +13,8 @@ export const SUPPORTED_LANGUAGES = [
 
 const TRANSLATIONS = {
   en: {
-    brandName: 'PulseFlow India',
-    hospitalName: 'Indraprastha Care Hospital · New Delhi',
+    brandName: 'PulseFlow',
+    hospitalName: 'Indraprastha Care Hospital · Ludhiana Punjab',
     accreditation: 'NABH & ABDM Compliant',
     emergencyNumber: '108 / 112',
     elderModeLabel: 'Senior Mode (60+)',
@@ -54,6 +57,53 @@ const TRANSLATIONS = {
       in_treatment: 'With Doctor',
       ready_for_discharge: 'Discharge Prep',
       discharged: 'Discharged',
+    },
+  },
+  pa: {
+    brandName: 'ਪਲਸਫਲੋ ਇੰਡੀਆ (PulseFlow)',
+    hospitalName: 'ਇੰਦਰਪ੍ਰਸਥ ਕੇਅਰ ਹਸਪਤਾਲ · ਨਵੀਂ ਦਿੱਲੀ',
+    accreditation: 'NABH ਅਤੇ ABDM ਪ੍ਰਮਾਣਿਤ',
+    emergencyNumber: '108 / 112',
+    elderModeLabel: 'ਬਜ਼ੁਰਗ ਮੋਡ (60+)',
+    elderModeHint: 'ਵੱਡੇ ਅੱਖਰ, ਸਪਸ਼ਟ ਦ੍ਰਿਸ਼ਟੀ ਅਤੇ ਆਵਾਜ਼ ਸਹਾਇਤਾ',
+    readAloud: 'ਸੁਣੋ (ਆਵਾਜ਼)',
+    publicLobbyTitle: 'ਐਮਰਜੈਂਸੀ ਅਤੇ ਕਤਾਰ ਉਡੀਕ ਬੋਰਡ',
+    publicLobbySubtitle: 'ਲਾਈਵ ਟੋਕਨ ਨੰਬਰ ਅਤੇ ਉਡੀਕ ਸਮਾਂ — ਬਿਨਾਂ ਲੌਗਇਨ ਦੇ ਵੇਖੋ।',
+    trackTicketTitle: 'ਮੇਰਾ ਟੋਕਨ ਲੱਭੋ',
+    trackTicketSubtitle: 'ਆਪਣਾ ਟੋਕਨ ਨੰਬਰ ਦਰਜ ਕਰੋ (ਜਿਵੇਂ PT-5120) ਅਤੇ ਡਾਕਟਰ ਨਾਲ ਮੁਲਾਕਾਤ ਦਾ ਸਮਾਂ ਜਾਣੋ।',
+    trackBtn: 'ਟੋਕਨ ਵੇਖੋ',
+    liveWaitTimes: 'ਵਿਭਾਗ ਉਡੀਕ ਸਮਾਂ',
+    liveWaitSubtitle: 'ਐਮਰਜੈਂਸੀ, ਓਪੀਡੀ ਅਤੇ ਟ੍ਰੌਮਾ ਵਿਭਾਗਾਂ ਦੀ ਤਾਜ਼ਾ ਜਾਣਕਾਰੀ',
+    nowServing: 'ਹੁਣ ਜਾਂਚ ਕਮਰੇ ਵਿੱਚ ਬੁਲਾਏ ਜਾ ਰਹੇ ਮਰੀਜ਼',
+    waitingQueue: 'ਉਡੀਕ ਕਮਰੇ ਦੀ ਕਤਾਰ',
+    tokenCol: 'ਟੋਕਨ ਨੰ.',
+    stageCol: 'ਇਲਾਜ ਪੜਾਅ',
+    waitCol: 'ਅੰਦਾਜ਼ਨ ਸਮਾਂ',
+    queuePos: 'ਕਤਾਰ ਵਿੱਚ ਸਥਾਨ',
+    aheadOfYou: 'ਅੱਗੇ ਮਰੀਜ਼',
+    minutes: 'ਮਿੰਟ',
+    emergencyWarningTitle: 'ਤੁਰੰਤ ਐਮਰਜੈਂਸੀ ਮਦਦ ਲਓ (108 / 112)',
+    emergencyWarningDesc: 'ਛਾਤੀ ਵਿੱਚ ਦਰਦ, ਸਾਹ ਲੈਣ ਵਿੱਚ ਤਕਲੀਫ਼, ਚੱਕਰ ਜਾਂ ਖੂਨ ਵਗਣ ਤੇ ਤੁਰੰਤ ਨਰਸ ਨੂੰ ਦੱਸੋ।',
+    selfCheckIn: 'ਸਵੈ-ਰਜਿਸਟ੍ਰੇਸ਼ਨ (Check-In)',
+    seniorAssistance: 'ਬਜ਼ੁਰਗ ਨਾਗਰਿਕ ਸਹਾਇਤਾ (60+)',
+    seniorAssistanceDesc: 'ਰਿਸੈਪਸ਼ਨ ਕਾਊਂਟਰ 1 ਤੇ ਵੀਲ੍ਹਚੇਅਰ ਅਤੇ ਤਰਜੀਹੀ ਮਦਦ ਉਪਲਬਧ ਹੈ।',
+    abhaOptional: 'ਆਭਾ ਹੈਲਥ ਆਈਡੀ (ABHA - ਵਿਕਲਪਿਕ)',
+    navDashboard: 'ਡੈਸ਼ਬੋਰਡ',
+    navQueue: 'ਲਾਈਵ ਕਤਾਰ',
+    navIntake: 'ਰਜਿਸਟ੍ਰੇਸ਼ਨ ਅਤੇ ਟ੍ਰਾਈਏਜ',
+    navBays: 'ਬੈੱਡ ਅਤੇ ਕਮਰੇ',
+    navAnalytics: 'ਵਿਸ਼ਲੇਸ਼ਣ',
+    navDisplay: 'ਲੌਬੀ ਬੋਰਡ',
+    navAudit: 'ਆਡਿਟ ਲੌਗ',
+    navPatientPortal: 'ਮੇਰਾ ਇਲਾਜ',
+    statusLabels: {
+      checked_in: 'ਰਜਿਸਟਰਡ · ਕਤਾਰ ਵਿੱਚ',
+      in_triage: 'ਨਰਸ ਜਾਂਚ ਜਾਰੀ',
+      triage_completed: 'ਮੁੱਢਲੀ ਜਾਂਚ ਮੁਕੰਮਲ',
+      waiting_for_bed: 'ਕਮਰੇ ਦੀ ਉਡੀਕ',
+      in_treatment: 'ਡਾਕਟਰ ਕੋਲ',
+      ready_for_discharge: 'ਛੁੱਟੀ ਦੀ ਤਿਆਰੀ',
+      discharged: 'ਛੁੱਟੀ ਹੋ ਗਈ',
     },
   },
   hi: {
@@ -253,6 +303,7 @@ const LanguageContext = createContext({
   setElderMode: () => {},
   toggleElderMode: () => {},
   t: TRANSLATIONS.en,
+  copy: EN_COPY,
   speakText: () => {},
 });
 
@@ -296,7 +347,7 @@ export function LanguageProvider({ children }) {
         utterance.lang = langMeta?.ttsLang || 'en-IN';
         utterance.rate = elderMode ? 0.85 : 0.95;
         window.speechSynthesis.speak(utterance);
-      } catch (_) {
+      } catch {
         // Ignore TTS failure when browser speech engine is unavailable
       }
     },
@@ -312,6 +363,7 @@ export function LanguageProvider({ children }) {
         setElderMode,
         toggleElderMode,
         t: TRANSLATIONS[language] || TRANSLATIONS.en,
+        copy: COPY_BY_LANG[language] || EN_COPY,
         speakText,
       }}
     >
@@ -323,4 +375,3 @@ export function LanguageProvider({ children }) {
 export function useLanguage() {
   return useContext(LanguageContext);
 }
-

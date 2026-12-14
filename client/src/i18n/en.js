@@ -1,0 +1,110 @@
+// Centralized user-facing copy (English, India-friendly) so regional language switches stay clean.
+export const EN_COPY = {
+  brand: {
+    name: 'PulseFlow',
+    hospital: 'Indraprastha Care Hospital',
+    city: 'Ludhiana, Punjab',
+    accreditation: 'NABH Accredited · ABDM Ready',
+    tagline: 'Hospital Queue & Wait-Time Portal',
+  },
+  nav: {
+    checkToken: 'Check token',
+    departmentWaits: 'Department waits',
+    planVisit: 'Plan your visit',
+    staffLogin: 'Staff login',
+    staffDashboard: 'Staff workspace',
+  },
+  footer: {
+    timingsLabel: 'OPD & Casualty Timings',
+    timingsValue: 'OPD: 8:00 am – 8:00 pm (Mon–Sat) · Emergency & Trauma: Open 24×7',
+    helplineLabel: '24×7 Patient Helpline & Ambulance',
+    helplineNumber: '108 / +91 11 4055 2200',
+    privacyNote: 'Public screens show queue tokens only — patient names & medical details stay private.',
+  },
+  home: {
+    heroBadge: 'Live hospital queue tracking',
+    heroTitle: 'Know your waiting time before you leave home',
+    heroSubtitle:
+      'Enter your hospital token number to see how many patients are ahead, your expected consultation time, and when to reach the hospital.',
+    inputLabel: 'Your token number',
+    inputPlaceholder: 'e.g. PT-5120 or OPD-130',
+    checkButton: 'Check wait',
+    checkingButton: 'Checking...',
+    sampleLabel: 'Try a live sample token:',
+    invalidFormatError:
+      'Please enter a valid token like PT-5120 or OPD-130 (letters and numbers, e.g. 2–4 letters followed by numbers).',
+    notFoundError:
+      'We could not find an active record for that token. Please double-check the slip or ask Reception Desk 1.',
+    alreadyCalledTitle: 'Your token has already been called',
+    alreadyCalledBody:
+      'Please proceed directly to Reception / Help Desk near the main entrance or report to your assigned room.',
+    dischargedTitle: 'Visit completed',
+    dischargedBody:
+      'This token has already completed consultation. If you need follow-up assistance, please contact the Help Desk.',
+    nowServingLabel: 'Now serving',
+    expectedWaitLabel: 'Estimated wait',
+    patientsAheadLabel: 'Patients ahead',
+    expectedTurnLabel: 'Expected turn time',
+    reachByLabel: 'When to reach hospital',
+    roomLabel: 'Consultation / Care Room',
+    helpDeskNote: 'Need wheelchair or senior-citizen priority? Ask at Gate 1 Help Desk.',
+    crowdLevels: {
+      low: 'Low wait',
+      mid: 'Medium wait',
+      high: 'High wait',
+    },
+  },
+  departments: {
+    title: 'Live department wait times',
+    subtitle: 'Updated automatically from current waiting queues, active doctors, and open rooms.',
+    updatedLive: 'Updated live',
+    reconnecting: 'Reconnecting…',
+    loadingText: 'Loading live department queues…',
+    emptyTitle: 'No departments found',
+    emptyBody: 'Hospital department schedules are currently unavailable. Please contact the helpline.',
+    errorTitle: 'Could not load department waits',
+    retryButton: 'Try again',
+    nowServingPrefix: 'Now serving',
+    waitingSuffix: 'waiting',
+    minutesUnit: 'min wait',
+    locationPrefix: 'Location',
+    crowdLabels: {
+      low: 'Low crowd',
+      mid: 'Medium crowd',
+      high: 'High crowd',
+    },
+  },
+  planVisit: {
+    title: 'Plan your hospital visit',
+    subtitle: 'Compare typical waiting times across the day so you can arrive when queues are shortest.',
+    departmentLabel: 'Select department',
+    timeLabel: 'Planned arrival hour',
+    chartTitle: 'Expected wait time by hour',
+    chartHint: 'Green marks the quietest hour. Teal marks your chosen arrival hour.',
+    quietestLegend: 'Quietest hour',
+    selectedLegend: 'Your selected hour',
+    otherLegend: 'Typical wait',
+    tipPrefix: 'Smart visit tip:',
+    loadingText: 'Calculating hourly predictions…',
+    errorText: 'Could not load hourly visit prediction.',
+    emptyText: 'No hourly predictions available for this department yet.',
+  },
+  auth: {
+    signInTitle: 'Sign in to PulseFlow',
+    signInSubtitle: 'Choose a hospital staff role to try the system or sign in with your registered email.',
+    signInButton: 'Sign in',
+    emailLabel: 'Hospital Email',
+    passwordLabel: 'Password',
+    onboardingTitle: 'Hospital Staff & Patient Registration',
+  },
+  notFound: {
+    code: '404 · Page not found',
+    title: 'We could not find this page',
+    body: 'The page you opened may have moved or the link has a typo. You can check your token wait time or return to the staff workspace.',
+    goHome: 'Check token home',
+    goDashboard: 'Staff workspace',
+  },
+};
+
+export default EN_COPY;
+

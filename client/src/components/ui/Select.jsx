@@ -1,83 +1,49 @@
-import React, { useId } from 'react';
+import React from 'react';
 import { ChevronDown } from 'lucide-react';
 
-export const Select = React.forwardRef(
-  (
-    {
-      className = '',
-      containerClassName = '',
-      label,
-      hint,
-      error,
-      options = [],
-      placeholder = 'Select an option...',
-      id: providedId,
-      children,
-      ...props
-    },
-    ref
-  ) => {
-    const generatedId = useId();
-    const selectId = providedId || generatedId;
-    const errorId = `${selectId}-error`;
+export const Select = React.forwardRef(function Select(
+  { label, hint, error, options, children, className = '', id, ...props },
+  ref
+) {
+  const selectId = id || (label ? label.toLowerCase().replace(/[^a-z0-9]+/g, '-') : undefined);
 
-    return (
-      <div className={`flex flex-col gap-1.5 w-full ${containerClassName}`}>
-        {label && (
-          <label
-            htmlFor={selectId}
-            className="text-xs font-semibold text-slate-700 dark:text-slate-300 tracking-tight"
-          >
-            {label}
-          </label>
-        )}
-        <div className="relative">
-          <select
-            ref={ref}
-            id={selectId}
-            aria-invalid={Boolean(error) || undefined}
-            aria-describedby={error ? errorId : undefined}
-            className={`w-full appearance-none rounded-lg border bg-white dark:bg-slate-950 px-3 pr-9 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none transition-all focus:ring-2 cursor-pointer ${
-              error
-                ? 'border-red-400 dark:border-red-600 focus:border-red-500 focus:ring-red-500/20'
-                : 'border-slate-300 dark:border-slate-700 focus:border-teal-600 dark:focus:border-teal-500 focus:ring-teal-500/20'
-            } ${className}`}
-            {...props}
-          >
-            {children ? (
-              children
-            ) : (
-              <>
-                {placeholder && (
-                  <option value="" disabled hidden>
-                    {placeholder}
-                  </option>
-                )}
-                {options.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </>
-            )}
-          </select>
-          <ChevronDown
-            className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-            aria-hidden="true"
-          />
-        </div>
-        {error && (
-          <span id={errorId} role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">
-            {error}
-          </span>
-        )}
-        {!error && hint && (
-          <span className="text-xs text-slate-500 dark:text-slate-400">{hint}</span>
-        )}
+  return (
+    <div className="w-full space-y-1.5">
+      {label && (
+        <label htmlFor={selectId} className="block text-[15px] font-bold text-ink">
+          {label}
+        </label>
+      )}
+      <div className="relative">
+        <select
+          ref={ref}
+          id={selectId}
+          aria-invalid={error ? 'true' : 'false'}
+          className={`w-full appearance-none rounded-control border bg-surface text-[17px] text-ink pl-3.5 pr-10 py-2.5 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+            error ? 'border-high' : 'border-line hover:border-primary/60 focus:border-primary'
+          } ${className}`}
+          {...props}
+        >
+          {Array.isArray(options)
+            ? options.map((opt) => (
+                <option key={opt.value} value={opt.value} disabled={opt.disabled}>
+                  {opt.label}
+                </option>
+              ))
+            : children}
+        </select>
+        <ChevronDown
+          className="w-4 h-4 text-muted absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+          aria-hidden="true"
+        />
       </div>
-    );
-  }
-);
-
-Select.displayName = 'Select';
-
+      {error ? (
+        <p role="alert" aria-live="polite" className="text-[14px] text-high font-bold">
+          {error}
+        </p>
+      ) : hint ? (
+        <p className="text-[14px] text-muted">{hint}</p>
+      ) : null}
+    </div>
+  );
+});

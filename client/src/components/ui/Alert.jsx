@@ -3,24 +3,24 @@ import { AlertCircle, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
 
 const ALERT_STYLES = {
   info: {
-    box: 'bg-sky-50 text-sky-900 border-sky-200 dark:bg-sky-950/40 dark:text-sky-200 dark:border-sky-800/60',
+    box: 'bg-soft text-ink border-primary/35',
     icon: Info,
-    iconColor: 'text-sky-600 dark:text-sky-400',
+    iconColor: 'text-primary',
   },
   success: {
-    box: 'bg-emerald-50 text-emerald-900 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-800/60',
+    box: 'bg-soft text-ink border-low/40',
     icon: CheckCircle2,
-    iconColor: 'text-emerald-600 dark:text-emerald-400',
+    iconColor: 'text-low',
   },
   warning: {
-    box: 'bg-amber-50 text-amber-950 border-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-800/60',
+    box: 'bg-soft text-ink border-mid/45',
     icon: AlertTriangle,
-    iconColor: 'text-amber-600 dark:text-amber-400',
+    iconColor: 'text-mid',
   },
   error: {
-    box: 'bg-red-50 text-red-900 border-red-200 dark:bg-red-950/40 dark:text-red-200 dark:border-red-800/60',
+    box: 'bg-soft text-ink border-high/50',
     icon: AlertCircle,
-    iconColor: 'text-red-600 dark:text-red-400',
+    iconColor: 'text-high',
   },
 };
 
@@ -31,14 +31,14 @@ export function Alert({ type = 'info', title, children, className = '' }) {
   return (
     <div
       role={type === 'error' ? 'alert' : 'status'}
-      className={`p-3.5 rounded-xl border flex items-start gap-3 ${cfg.box} ${className}`}
+      aria-live={type === 'error' ? 'assertive' : 'polite'}
+      className={`p-4 rounded-card border flex items-start gap-3 ${cfg.box} ${className}`}
     >
-      <Icon className={`w-4 h-4 shrink-0 mt-0.5 ${cfg.iconColor}`} aria-hidden="true" />
+      <Icon className={`w-5 h-5 shrink-0 mt-0.5 ${cfg.iconColor}`} aria-hidden="true" />
       <div className="min-w-0 flex-1">
-        {title && <h4 className="font-semibold text-xs sm:text-sm mb-0.5">{title}</h4>}
-        <div className="text-xs sm:text-sm leading-relaxed">{children}</div>
+        {title && <h4 className="font-bold text-[15px] mb-0.5 text-ink">{title}</h4>}
+        <div className="text-[15px] leading-relaxed text-ink/90">{children}</div>
       </div>
     </div>
   );
 }
-

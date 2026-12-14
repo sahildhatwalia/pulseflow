@@ -12,6 +12,12 @@ import {
   SEED_ROOMS,
   buildSeedPatients,
 } from './db.js';
+import {
+  buildPublicDepartments,
+  buildPublicQueueItem,
+  buildHourlyPredictionResponse,
+  resolveDepartmentByCodeOrId,
+} from './publicQueueService.js';
 
 class MongoDatabase {
   constructor() {
@@ -582,6 +588,60 @@ class MongoDatabase {
         hipaaComplianceScore: 100,
       },
     };
+  }
+
+  async getPublicDepartments() {
+    const [depts, patients] = await Promise.all([Department.find().lean(), Patient.find().lean()]);
+    return buildPublicDepartments(depts, patients);
+  }
+
+  async getPublicQueueStatus(token) {
+    const cleanToken = String(token || '').trim().toUpperCase();
+    const patient = await Patient.findOne({ displayToken: cleanToken }).lean();
+    if (!patient) return null;
+    const [allPatients, depts] = await Promise.all([
+      Patient.find({ departmentId: patient.departmentId }).lean(),
+      Department.find().lean(),
+    ]);
+    return buildPublicQueueItem(patient, allPatients, depts);
+  }
+
+  async getPublicSampleTokens() {
+    const preferred = ['OPD-130', 'PT-5120', 'PT-3341', 'PT-8941'];
+    const matches = await Patient.find({ displayToken: { $in: preferred } })
+      .select('displayToken status')
+      .lean();
+    const map = new Map(matches.map((m) => [m.displayToken, m.status]));
+    return preferred
+      .filter((t) => map.has(t))
+      .map((t) => ({ token: t, status: map.get(t) }));
+  }
+
+  async getPublicHourlyPrediction(deptParam = 'OPD') {
+    const depts = await Department.find().lean();
+    const dept = resolveDepartmentByCodeOrId(depts, deptParam);
+    let historicalBuckets = [];
+
+    if (dept) {
+      const agg = await Patient.aggregate([
+        { $match: { departmentId: dept.id } },
+        {
+          $group: {
+            _id: { $hour: { date: '$arrivalTime', timezone: 'Asia/Kolkata' } },
+            avgWait: { $avg: '$estimatedWaitMinutes' },
+            visitCount: { $sum: 1 },
+          },
+        },
+        { $sort: { _id: 1 } },
+      ]);
+      historicalBuckets = agg.map((row) => ({
+        hour: row._id,
+        avgWait: Number(row.avgWait) || 0,
+        visitCount: row.visitCount || 0,
+      }));
+    }
+
+    return buildHourlyPredictionResponse({ dept, historicalBuckets });
   }
 }
 

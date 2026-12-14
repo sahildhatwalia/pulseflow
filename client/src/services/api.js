@@ -175,15 +175,29 @@ export function logoutUser() {
 }
 
 export async function publicTrackTicket(token) {
-  const res = await fetch(`/api/public/track/${encodeURIComponent(token)}`);
+  const res = await fetch(`/api/public/queue/${encodeURIComponent(token)}`);
   const json = await res.json();
   if (!json.success) throw new Error(json.error || 'Ticket not found');
   return json.data;
 }
 
 export async function publicGetWaitTimes() {
-  const res = await fetch('/api/public/wait-times');
+  const res = await fetch('/api/public/departments');
   const json = await res.json();
   if (!json.success) throw new Error(json.error || 'Failed to load wait times');
+  return json.data;
+}
+
+export async function publicGetPrediction(dept = 'OPD') {
+  const res = await fetch(`/api/public/predict?dept=${encodeURIComponent(dept)}`);
+  const json = await res.json();
+  if (!json.success) throw new Error(json.error || 'Failed to load visit prediction');
+  return json.data;
+}
+
+export async function publicGetSampleTokens() {
+  const res = await fetch('/api/public/samples');
+  const json = await res.json();
+  if (!json.success) return [];
   return json.data;
 }

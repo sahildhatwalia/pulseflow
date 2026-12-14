@@ -3,26 +3,61 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-@theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+:root {
+  --color-primary: #0f6b6b;
+  --color-soft: #e7f4f1;
+  --color-accent: #e8930c;
+  --color-bg: #f7fbfa;
+  --color-surface: #ffffff;
+  --color-text: #17313a;
+  --color-muted: #5a6f76;
+  --color-line: #d5e5e2;
+  --color-low: #1f8a4c;
+  --color-mid: #b97800;
+  --color-high: #c23b32;
+}
+
+.dark {
+  --color-primary: #4fb8b0;
+  --color-soft: #14312f;
+  --color-accent: #f2a93b;
+  --color-bg: #0e1b1d;
+  --color-surface: #152629;
+  --color-text: #e6f1ef;
+  --color-muted: #9db5b3;
+  --color-line: #244045;
+  --color-low: #4ccc85;
+  --color-mid: #f0b940;
+  --color-high: #ff7d73;
 }
 
 @layer base {
   html {
-    font-family: var(--font-sans);
+    font-family: "Atkinson Hyperlegible", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 17px;
+    line-height: 1.55;
     scroll-behavior: smooth;
+    background-color: var(--color-bg);
+    color: var(--color-text);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   html.elder-mode {
-    font-size: 18px;
+    font-size: 19px;
   }
 
   body {
-    @apply bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100;
-    transition: background-color 0.2s ease, color 0.2s ease;
+    background-color: var(--color-bg);
+    color: var(--color-text);
+    font-size: 17px;
+    line-height: 1.55;
+    margin: 0;
+  }
+
+  *:focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 2px;
   }
 
   code,
@@ -30,7 +65,7 @@
   kbd,
   samp,
   .font-mono {
-    font-family: var(--font-mono);
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
     font-variant-numeric: tabular-nums;
   }
 }
@@ -47,19 +82,19 @@
   scrollbar-width: none;
 }
 
-@keyframes enterFade {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
+@keyframes pulseLive {
+  0%, 100% {
     opacity: 1;
-    transform: translateY(0);
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.92);
   }
 }
 
-.animate-in {
-  animation: enterFade 0.18s ease-out both;
+.animate-live-dot {
+  animation: pulseLive 2s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

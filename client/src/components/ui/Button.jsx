@@ -3,55 +3,49 @@ import { Loader2 } from 'lucide-react';
 
 const VARIANTS = {
   primary:
-    'bg-teal-600 text-white hover:bg-teal-700 active:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 shadow-xs focus-visible:ring-teal-500',
+    'bg-primary text-white dark:text-[#0e1b1d] hover:opacity-90 border border-transparent',
   secondary:
-    'bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white shadow-xs focus-visible:ring-slate-500',
+    'bg-soft text-ink hover:opacity-90 border border-line',
   outline:
-    'border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 focus-visible:ring-teal-500',
-  subtle:
-    'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200/80 dark:hover:bg-slate-700 focus-visible:ring-slate-400',
+    'bg-surface text-ink border border-line hover:bg-soft/70',
   ghost:
-    'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white focus-visible:ring-slate-400',
+    'bg-transparent text-muted hover:text-ink hover:bg-soft/60 border border-transparent',
   danger:
-    'bg-red-600 text-white hover:bg-red-700 active:bg-red-800 dark:bg-red-600 dark:hover:bg-red-500 shadow-xs focus-visible:ring-red-500',
+    'bg-high text-white dark:text-[#0e1b1d] hover:opacity-90 border border-transparent',
+  subtle:
+    'bg-soft/80 text-primary hover:bg-soft border border-line',
 };
 
 const SIZES = {
-  xs: 'h-7 px-2.5 text-xs gap-1 rounded-md',
-  sm: 'h-8 px-3 text-xs gap-1.5 rounded-lg',
-  md: 'h-9 px-4 text-sm gap-2 rounded-lg',
-  lg: 'h-11 px-5 text-sm gap-2 rounded-xl',
-  icon: 'h-9 w-9 p-0 rounded-lg justify-center',
+  xs: 'h-8 px-3 text-[13px] rounded-control gap-1.5',
+  sm: 'h-10 px-3.5 text-[15px] rounded-control gap-1.5',
+  md: 'h-11 px-4 text-[16px] rounded-control gap-2',
+  lg: 'h-12 px-5 text-[17px] rounded-control gap-2',
 };
 
-export const Button = React.forwardRef(
-  (
-    {
-      className = '',
-      variant = 'primary',
-      size = 'md',
-      isLoading = false,
-      disabled = false,
-      type = 'button',
-      children,
-      ...props
-    },
-    ref
-  ) => {
-    return (
-      <button
-        ref={ref}
-        type={type}
-        disabled={isLoading || disabled}
-        className={`inline-flex items-center justify-center font-semibold transition-colors cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950 disabled:opacity-50 disabled:pointer-events-none ${VARIANTS[variant] || VARIANTS.primary} ${SIZES[size] || SIZES.md} ${className}`}
-        {...props}
-      >
-        {isLoading && <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />}
-        {children}
-      </button>
-    );
-  }
-);
-
-Button.displayName = 'Button';
-
+export function Button({
+  children,
+  variant = 'primary',
+  size = 'md',
+  loading = false,
+  isLoading = false,
+  disabled = false,
+  className = '',
+  type = 'button',
+  ...props
+}) {
+  const busy = loading || isLoading;
+  return (
+    <button
+      type={type}
+      disabled={disabled || busy}
+      className={`inline-flex items-center justify-center font-bold transition-colors select-none whitespace-nowrap cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+        VARIANTS[variant] || VARIANTS.primary
+      } ${SIZES[size] || SIZES.md} ${className}`}
+      {...props}
+    >
+      {busy && <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />}
+      {children}
+    </button>
+  );
+}

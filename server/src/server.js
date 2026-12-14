@@ -74,6 +74,14 @@ const aiLimiter = rateLimit({
   message: { success: false, error: 'AI triage request limit reached. Use manual ESI assessment.', code: 'AI_RATE_LIMITED' },
 });
 
+const publicLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 180,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, error: 'Too many public queue lookups. Please try again shortly.', code: 'PUBLIC_RATE_LIMITED' },
+});
+
 app.use('/api', apiLimiter);
 
 // Socket.io with JWT Authentication & Facility Rooms
@@ -141,15 +149,30 @@ io.on('connection', async (socket) => {
   }
 });
 
+// Read-only Public Lobby Namespace (Zero PHI: department aggregate waits only)
+const publicIo = io.of('/public');
+publicIo.on('connection', async (socket) => {
+  try {
+    const publicDepts = await db.getPublicDepartments();
+    socket.emit('departments:updated', {
+      departments: publicDepts,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (err) {
+    console.error('Public socket sync error:', err.message);
+  }
+});
+
 export async function broadcastQueueUpdate(eventPayload = {}) {
   try {
     const facilityId = eventPayload.facilityId || 'indraprastha-delhi';
     const facilityRoom = `facility:${facilityId}`;
 
-    const [departments, rawPatients, rooms] = await Promise.all([
+    const [departments, rawPatients, rooms, publicDepts] = await Promise.all([
       db.getDepartments(),
       db.getAllPatients(),
       db.getRooms(),
+      db.getPublicDepartments(),
     ]);
 
     const staffPatients = rawPatients.map(sanitizePatientForStaff);
@@ -165,6 +188,7 @@ export async function broadcastQueueUpdate(eventPayload = {}) {
 
     io.to(facilityRoom).emit('queue:sync', payload);
     io.to(facilityRoom).emit('queue:updated', payload);
+    publicIo.emit('departments:updated', { departments: publicDepts, timestamp });
 
     if (eventPayload.eventType === 'patient:created') {
       io.to(facilityRoom).emit('patient:created', eventPayload);
@@ -188,44 +212,57 @@ const asyncHandler = (fn) => (req, res, next) => Promise.resolve(fn(req, res, ne
 
 // ─── PUBLIC ENDPOINTS (Zero PHI) ─────────────────────────────────────────────
 
-app.get(
-  '/api/public/track/:token',
-  asyncHandler(async (req, res) => {
-    const patient = await db.getPatientByToken(req.params.token.toUpperCase());
-    if (!patient) {
-      throw new AppError(
-        'No active record found for this token number. Please verify with Reception Counter 1.',
-        404,
-        'TOKEN_NOT_FOUND'
-      );
-    }
+const handlePublicTokenLookup = asyncHandler(async (req, res) => {
+  const rawToken = String(req.params.token || '').trim().toUpperCase();
+  if (!/^[A-Z]{2,5}-?\d{2,6}$/.test(rawToken)) {
+    throw new AppError(
+      'Invalid token format. Please enter a token like PT-5120 or OPD-130.',
+      400,
+      'INVALID_TOKEN_FORMAT'
+    );
+  }
+  const publicQueue = await db.getPublicQueueStatus(rawToken);
+  if (!publicQueue) {
+    throw new AppError(
+      'No active record found for this token number. Please verify with Reception Counter 1.',
+      404,
+      'TOKEN_NOT_FOUND'
+    );
+  }
 
-    res.json({
-      success: true,
-      data: sanitizePatientForPublic(patient),
-    });
+  res.json({
+    success: true,
+    data: publicQueue,
+  });
+});
+
+app.get('/api/public/queue/:token', publicLimiter, handlePublicTokenLookup);
+app.get('/api/public/track/:token', publicLimiter, handlePublicTokenLookup);
+
+const handlePublicDepartments = asyncHandler(async (_req, res) => {
+  const safeData = await db.getPublicDepartments();
+  res.json({ success: true, data: safeData });
+});
+
+app.get('/api/public/departments', publicLimiter, handlePublicDepartments);
+app.get('/api/public/wait-times', publicLimiter, handlePublicDepartments);
+
+app.get(
+  '/api/public/predict',
+  publicLimiter,
+  asyncHandler(async (req, res) => {
+    const dept = String(req.query.dept || 'OPD');
+    const prediction = await db.getPublicHourlyPrediction(dept);
+    res.json({ success: true, data: prediction });
   })
 );
 
 app.get(
-  '/api/public/wait-times',
+  '/api/public/samples',
+  publicLimiter,
   asyncHandler(async (_req, res) => {
-    const departments = await db.getDepartments();
-    const safeData = departments.map((d) => ({
-      id: d.id,
-      name: d.name,
-      code: d.code,
-      description: d.description,
-      averageWaitMinutes: d.averageWaitMinutes,
-      surgeStatus: d.surgeStatus,
-      queueCount: d.queueCount,
-      totalBeds: d.totalBeds,
-      occupiedBeds: d.occupiedBeds,
-      activePhysicians: d.activePhysicians,
-      activeNurses: d.activeNurses,
-      isDiverting: d.isDiverting,
-    }));
-    res.json({ success: true, data: safeData });
+    const samples = await db.getPublicSampleTokens();
+    res.json({ success: true, data: samples });
   })
 );
 

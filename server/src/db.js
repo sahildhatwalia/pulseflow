@@ -2,6 +2,12 @@ import bcrypt from 'bcryptjs';
 import { generatePatientDisplayToken, generateAuditHash } from './hipaa.js';
 import { recalculateDepartmentQueue } from './predictionEngine.js';
 import { AppError } from './middleware/errorHandler.js';
+import {
+  buildPublicDepartments,
+  buildPublicQueueItem,
+  buildHourlyPredictionResponse,
+  resolveDepartmentByCodeOrId,
+} from './publicQueueService.js';
 
 // Pre-computed hash for demo password "Password@123"
 const DEMO_PASSWORD_HASH = bcrypt.hashSync('Password@123', 10);
@@ -337,6 +343,25 @@ export function buildSeedPatients() {
       isPriorityOverridden: false,
       vitals: { heartRate: 138, bloodPressureSystolic: 84, bloodPressureDiastolic: 48, oxygenSaturation: 89, respiratoryRate: 28, temperature: 97.4, painScore: 9 },
       phi: { legalFullName: 'Agyaat Vyakti (EMS-108)', dateOfBirth: '1991-01-01', mrn: 'MRN-TRAUMA-01', phoneNumber: 'EMS-108 Inbound', emergencyContact: 'Pending Police / Social Work ID' },
+    },
+    {
+      id: 'pat-12',
+      displayToken: 'OPD-130',
+      departmentId: 'dept-uc',
+      facilityId: 'indraprastha-delhi',
+      esiLevel: 4,
+      chiefComplaint: 'Seasonal viral fever review & blood pressure follow-up',
+      age: 46,
+      sex: 'F',
+      isSeniorCitizen: false,
+      status: 'checked_in',
+      arrivalTime: createTime(12),
+      calculatedPriorityScore: 44,
+      estimatedWaitMinutes: 24,
+      waitTrend: 'stable',
+      isPriorityOverridden: false,
+      vitals: { heartRate: 82, bloodPressureSystolic: 126, bloodPressureDiastolic: 80, oxygenSaturation: 99, respiratoryRate: 16, temperature: 99.6, painScore: 2 },
+      phi: { legalFullName: 'Nandini Kulkarni', dateOfBirth: '1980-03-19', mrn: 'MRN-412030', phoneNumber: '+91 98114 55130', emergencyContact: 'Suresh Kulkarni' },
     },
   ];
 }
@@ -895,6 +920,52 @@ class HospitalDatabase {
         hipaaComplianceScore: 100,
       },
     };
+  }
+
+  getPublicDepartments() {
+    return buildPublicDepartments(this.getDepartments(), this.getAllPatients());
+  }
+
+  getPublicQueueStatus(token) {
+    const patient = this.getPatientByToken(token);
+    if (!patient) return null;
+    return buildPublicQueueItem(patient, this.getAllPatients(), this.getDepartments());
+  }
+
+  getPublicSampleTokens() {
+    const all = this.getAllPatients();
+    const preferred = ['OPD-130', 'PT-5120', 'PT-3341', 'PT-8941'];
+    const result = [];
+    for (const tok of preferred) {
+      const match = all.find((p) => p.displayToken === tok);
+      if (match) result.push({ token: match.displayToken, status: match.status });
+    }
+    return result;
+  }
+
+  getPublicHourlyPrediction(deptParam = 'OPD') {
+    const departments = this.getDepartments();
+    const dept = resolveDepartmentByCodeOrId(departments, deptParam);
+    const patients = dept
+      ? this.getAllPatients().filter((p) => p.departmentId === dept.id)
+      : [];
+
+    const bucketMap = new Map();
+    for (const p of patients) {
+      const hr = new Date(p.arrivalTime || Date.now()).getHours();
+      const prev = bucketMap.get(hr) || { hour: hr, totalWait: 0, visitCount: 0 };
+      prev.totalWait += Number(p.estimatedWaitMinutes) || 0;
+      prev.visitCount += 1;
+      bucketMap.set(hr, prev);
+    }
+
+    const historicalBuckets = Array.from(bucketMap.values()).map((b) => ({
+      hour: b.hour,
+      avgWait: b.visitCount ? b.totalWait / b.visitCount : 0,
+      visitCount: b.visitCount,
+    }));
+
+    return buildHourlyPredictionResponse({ dept, historicalBuckets });
   }
 }
 

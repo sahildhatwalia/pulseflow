@@ -1,6 +1,7 @@
 import { io } from 'socket.io-client';
 
 let socketInstance = null;
+let publicSocketInstance = null;
 
 export function getSocket() {
   if (!socketInstance) {
@@ -17,4 +18,18 @@ export function getSocket() {
     });
   }
   return socketInstance;
+}
+
+export function getPublicSocket() {
+  if (!publicSocketInstance) {
+    const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
+    publicSocketInstance = io(`${baseUrl}/public`, {
+      transports: ['websocket', 'polling'],
+      autoConnect: true,
+      reconnection: true,
+      reconnectionAttempts: 20,
+      reconnectionDelay: 1200,
+    });
+  }
+  return publicSocketInstance;
 }

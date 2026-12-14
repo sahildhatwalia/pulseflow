@@ -35,35 +35,35 @@ const ESI_COLORS = {
 
 function KpiCard({ label, value, unit, delta, deltaGood = true, icon: Icon, hint }) {
   return (
-    <Card className="p-4.5">
+    <Card padding="p-5">
       <div className="flex items-start justify-between gap-2">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        <span className="text-[13px] font-bold uppercase tracking-wide text-muted">
           {label}
         </span>
-        <div className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+        <div className="p-2 rounded-control bg-soft text-primary border border-line">
           <Icon className="w-4 h-4" aria-hidden="true" />
         </div>
       </div>
       <div className="mt-2 flex items-baseline gap-1.5">
-        <span className="text-2xl font-extrabold font-mono text-slate-900 dark:text-white tracking-tight">
+        <span className="text-[28px] font-bold font-mono text-ink tabular-nums tracking-tight">
           {value}
         </span>
-        {unit && <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{unit}</span>}
+        {unit && <span className="text-[14px] font-bold text-muted">{unit}</span>}
       </div>
-      <div className="mt-2 flex items-center justify-between gap-2 text-[11px]">
+      <div className="mt-2 flex items-center justify-between gap-2 text-[13px]">
         {delta ? (
           <span
-            className={`inline-flex items-center gap-1 font-semibold ${
-              deltaGood ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'
+            className={`inline-flex items-center gap-1 font-bold ${
+              deltaGood ? 'text-low' : 'text-high'
             }`}
           >
-            {deltaGood ? <TrendingDown className="w-3 h-3" /> : <TrendingUp className="w-3 h-3" />}
+            {deltaGood ? <TrendingDown className="w-3.5 h-3.5" /> : <TrendingUp className="w-3.5 h-3.5" />}
             {delta}
           </span>
         ) : (
-          <span className="text-slate-400" />
+          <span className="text-muted" />
         )}
-        {hint && <span className="text-slate-500 dark:text-slate-400 truncate">{hint}</span>}
+        {hint && <span className="text-muted truncate">{hint}</span>}
       </div>
     </Card>
   );

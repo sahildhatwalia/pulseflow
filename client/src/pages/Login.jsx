@@ -1,56 +1,34 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { AuthLayout } from '../components/AuthLayout.jsx';
-import { Button, Input, Alert } from '../components/ui/index.js';
+import { Button, Input, Alert, Card } from '../components/ui/index.js';
 import { loginUser } from '../services/api.js';
-import { Lock, Mail, ArrowRight, Eye, EyeOff, Shield, Stethoscope, HeartPulse, UserCheck, Building2, User } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext.jsx';
+import {
+  Lock,
+  Mail,
+  ArrowRight,
+  Eye,
+  EyeOff,
+  Shield,
+  Stethoscope,
+  HeartPulse,
+  UserCheck,
+  Building2,
+  User,
+} from 'lucide-react';
 
 const DEMO_ROLES = [
-  {
-    id: 'admin',
-    icon: Shield,
-    label: 'Administrator',
-    desc: 'Full command, overrides, audit logs',
-    email: 'admin@pulseflow.health',
-  },
-  {
-    id: 'supervisor',
-    icon: Building2,
-    label: 'Clinical Supervisor',
-    desc: 'Department staffing & oversight',
-    email: 'supervisor@pulseflow.health',
-  },
-  {
-    id: 'doctor',
-    icon: Stethoscope,
-    label: 'Physician (MD)',
-    desc: 'Live queue, vitals & exam bays',
-    email: 'doctor@pulseflow.health',
-  },
-  {
-    id: 'nurse',
-    icon: HeartPulse,
-    label: 'Charge Nurse',
-    desc: 'Intake, AI triage & room placement',
-    email: 'nurse@pulseflow.health',
-  },
-  {
-    id: 'reception',
-    icon: UserCheck,
-    label: 'Receptionist',
-    desc: 'Registration & token dispatch',
-    email: 'reception@pulseflow.health',
-  },
-  {
-    id: 'patient',
-    icon: User,
-    label: 'Patient Portal',
-    desc: 'Personal queue & self check-in',
-    email: 'patient@pulseflow.health',
-  },
+  { id: 'admin', icon: Shield, label: 'Administrator', desc: 'Command, overrides & audit', email: 'admin@pulseflow.health' },
+  { id: 'supervisor', icon: Building2, label: 'Supervisor', desc: 'Unit capacity & staffing', email: 'supervisor@pulseflow.health' },
+  { id: 'doctor', icon: Stethoscope, label: 'Physician (MD)', desc: 'Queue, vitals & bays', email: 'doctor@pulseflow.health' },
+  { id: 'nurse', icon: HeartPulse, label: 'Charge Nurse', desc: 'Intake & triage desk', email: 'nurse@pulseflow.health' },
+  { id: 'reception', icon: UserCheck, label: 'Receptionist', desc: 'Registration & tokens', email: 'reception@pulseflow.health' },
+  { id: 'patient', icon: User, label: 'Patient Portal', desc: 'Personal token view', email: 'patient@pulseflow.health' },
 ];
 
 export default function Login() {
+  const { copy } = useLanguage();
   const [selectedRole, setSelectedRole] = useState(DEMO_ROLES[0]);
   const [email, setEmail] = useState(DEMO_ROLES[0].email);
   const [password, setPassword] = useState('Password@123');
@@ -61,13 +39,10 @@ export default function Login() {
   const location = useLocation();
 
   const intendedFrom =
-    location.state?.from?.pathname ||
-    new URLSearchParams(location.search).get('next');
+    location.state?.from?.pathname || new URLSearchParams(location.search).get('next');
 
   const getDefaultRouteForRole = (roleName = '') => {
-    const lower = roleName.toLowerCase();
-    if (lower === 'patient') return '/portal';
-    return '/dashboard';
+    return roleName.toLowerCase() === 'patient' ? '/portal' : '/dashboard';
   };
 
   const selectRole = (role) => {
@@ -88,7 +63,7 @@ export default function Login() {
           : getDefaultRouteForRole(data?.user?.role);
       navigate(targetPath, { replace: true });
     } catch (err) {
-      setError(err.message || 'Authentication failed. Please check your credentials.');
+      setError(err.message || 'Sign in failed. Please check your email and password.');
     } finally {
       setIsLoading(false);
     }
@@ -97,7 +72,7 @@ export default function Login() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!email.trim() || !password) {
-      setError('Email and password are required.');
+      setError('Both email and password are required.');
       return;
     }
     await performLogin(email, password);
@@ -105,108 +80,81 @@ export default function Login() {
 
   return (
     <AuthLayout mode="login">
-      <div className="w-full max-w-lg space-y-5">
-        {/* Mobile Patient Kiosk Banner */}
-        <div className="lg:hidden bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800/60 rounded-xl p-3.5 flex items-center justify-between gap-3">
+      <div className="w-full max-w-[600px] space-y-6">
+        {/* Mobile Token Checker Banner */}
+        <div className="lg:hidden rounded-card border border-line bg-soft p-4 flex items-center justify-between gap-3">
           <div>
-            <div className="text-xs font-bold text-teal-900 dark:text-teal-200">Patient or Family Member?</div>
-            <div className="text-[11px] text-teal-700 dark:text-teal-400">Track wait times &amp; token status without login</div>
+            <div className="text-[15px] font-bold text-ink">Checking your wait time?</div>
+            <div className="text-[14px] text-muted">No login needed on the public board</div>
           </div>
-          <Button size="sm" onClick={() => navigate('/patient')}>
-            Lobby Board <ArrowRight className="w-3.5 h-3.5" />
+          <Button size="sm" onClick={() => navigate('/check-token')}>
+            Check Token
           </Button>
         </div>
 
         <div>
-          <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-            Sign in to PulseFlow
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Select a hospital role to prefill demo credentials or enter your registered account.
-          </p>
+          <h2 className="text-[30px] font-bold text-ink tracking-tight">{copy.auth.signInTitle}</h2>
+          <p className="text-[16px] text-muted mt-1">{copy.auth.signInSubtitle}</p>
         </div>
 
-        {/* Demo Identity Selector */}
-        <div>
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Hospital Role Profiles
-            </span>
-            <span className="text-[11px] text-slate-400 dark:text-slate-500 font-mono">
-              Pass: Password@123
-            </span>
+        {/* Role Selector */}
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[14px] font-bold text-ink">Hospital demo profiles</span>
+            <span className="text-[14px] text-muted font-mono">Pass: Password@123</span>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {DEMO_ROLES.map((role) => {
               const Icon = role.icon;
               const isSelected = selectedRole.id === role.id;
               return (
-                <div
+                <button
                   key={role.id}
-                  role="button"
-                  tabIndex={0}
+                  type="button"
                   onClick={() => selectRole(role)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      selectRole(role);
-                    }
-                  }}
-                  className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer group flex flex-col justify-between gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${
+                  className={`p-3.5 rounded-card border text-left transition-colors cursor-pointer flex flex-col justify-between gap-2.5 ${
                     isSelected
-                      ? 'border-teal-600 bg-teal-50/70 dark:border-teal-500 dark:bg-teal-950/30 ring-1 ring-teal-600/20'
-                      : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'
+                      ? 'border-primary bg-[#dcedea] dark:bg-soft'
+                      : 'border-line bg-surface hover:border-primary/50'
                   }`}
                 >
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between w-full">
                     <div
-                      className={`p-1.5 rounded-lg ${
+                      className={`w-8 h-8 rounded-control flex items-center justify-center border ${
                         isSelected
-                          ? 'bg-teal-600 text-white'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                          ? 'bg-[#cbe3dc] dark:bg-primary/20 border-primary/40 text-primary'
+                          : 'bg-[#fbf4f0] dark:bg-bg border-[#ebd6ca] dark:border-line text-[#b86744] dark:text-accent'
                       }`}
                     >
-                      <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                      <Icon className="w-4 h-4" aria-hidden="true" />
                     </div>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        selectRole(role);
-                        performLogin(role.email, 'Password@123');
-                      }}
-                      className="text-[10px] font-bold text-teal-700 dark:text-teal-300 hover:underline cursor-pointer"
+                    <span
+                      className={`text-[13px] font-bold ${
+                        isSelected ? 'text-primary' : 'text-ink/80'
+                      }`}
                     >
-                      Quick Sign-In →
-                    </button>
+                      {isSelected ? 'Selected' : 'Select'}
+                    </span>
                   </div>
                   <div>
-                    <div className="text-xs font-bold text-slate-900 dark:text-white leading-tight">
-                      {role.label}
-                    </div>
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
-                      {role.desc}
-                    </div>
+                    <div className="text-[15px] font-bold text-ink leading-tight">{role.label}</div>
+                    <div className="text-[13px] text-muted mt-0.5 line-clamp-1">{role.desc}</div>
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
         </div>
 
-        {/* Login Form */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-surface">
-          {error && (
-            <Alert type="error" className="mb-4">
-              {error}
-            </Alert>
-          )}
+        {/* Login Form Card */}
+        <Card padding="p-6" className="space-y-4">
+          {error && <Alert type="error">{error}</Alert>}
 
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             <Input
               name="email"
               type="email"
-              label="Work or Patient Email"
+              label={copy.auth.emailLabel}
               placeholder="name@pulseflow.health"
               icon={Mail}
               value={email}
@@ -217,7 +165,7 @@ export default function Login() {
             <Input
               name="password"
               type={showPassword ? 'text' : 'password'}
-              label="Password"
+              label={copy.auth.passwordLabel}
               placeholder="Enter your password"
               icon={Lock}
               value={password}
@@ -226,7 +174,7 @@ export default function Login() {
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 p-1 cursor-pointer"
+                  className="text-muted hover:text-ink p-1.5 rounded-control cursor-pointer"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -235,20 +183,23 @@ export default function Login() {
               required
             />
 
-            <div className="flex items-center justify-between pt-1 gap-3">
-              <Button type="submit" className="flex-1" size="lg" isLoading={isLoading}>
-                Sign In <ArrowRight className="w-4 h-4" />
-              </Button>
-            </div>
+            <Button
+              type="submit"
+              className="w-full h-12 bg-[#2b6851] hover:bg-[#235643] dark:bg-primary dark:text-[#0e1b1d] text-white text-[16px]"
+              loading={isLoading}
+            >
+              <span>{copy.auth.signInButton}</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </Button>
           </form>
 
-          <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+          <div className="pt-3 border-t border-line flex flex-wrap items-center justify-between gap-2 text-[14px] text-muted">
             <span>New clinician or patient?</span>
-            <Link to="/onboarding" className="font-semibold text-teal-600 dark:text-teal-400 hover:underline">
-              Create account via Onboarding →
+            <Link to="/onboarding" className="font-bold text-primary hover:underline">
+              Create account via Register →
             </Link>
           </div>
-        </div>
+        </Card>
       </div>
     </AuthLayout>
   );

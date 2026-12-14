@@ -1,9 +1,9 @@
 import React from 'react';
 
-export function Card({ className = '', children, ...props }) {
+export function Card({ children, className = '', padding = 'p-5', ...props }) {
   return (
     <div
-      className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-surface transition-colors ${className}`}
+      className={`rounded-card border border-line bg-surface text-ink ${padding} ${className}`}
       {...props}
     >
       {children}
@@ -11,55 +11,22 @@ export function Card({ className = '', children, ...props }) {
   );
 }
 
-export function CardHeader({ className = '', children, ...props }) {
-  return (
-    <div
-      className={`px-5 py-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3 flex-wrap ${className}`}
-      {...props}
-    >
-      {children}
-    </div>
-  );
+export function CardHeader({ children, className = '' }) {
+  return <div className={`flex items-start justify-between gap-3 mb-4 ${className}`}>{children}</div>;
 }
 
-export function CardTitle({ className = '', children, ...props }) {
-  return (
-    <h3
-      className={`text-sm font-bold text-slate-900 dark:text-white tracking-tight ${className}`}
-      {...props}
-    >
-      {children}
-    </h3>
-  );
+export function CardTitle({ children, className = '' }) {
+  return <h3 className={`text-[18px] font-bold text-ink tracking-tight ${className}`}>{children}</h3>;
 }
 
-export function CardDescription({ className = '', children, ...props }) {
-  return (
-    <p
-      className={`text-xs text-slate-500 dark:text-slate-400 mt-0.5 ${className}`}
-      {...props}
-    >
-      {children}
-    </p>
-  );
+export function CardDescription({ children, className = '' }) {
+  return <p className={`text-[15px] text-muted mt-0.5 ${className}`}>{children}</p>;
 }
 
-export function CardContent({ className = '', children, ...props }) {
-  return (
-    <div className={`p-5 ${className}`} {...props}>
-      {children}
-    </div>
-  );
+export function CardContent({ children, className = '' }) {
+  return <div className={className}>{children}</div>;
 }
 
-export function CardFooter({ className = '', children, ...props }) {
-  return (
-    <div
-      className={`px-5 py-3.5 border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 rounded-b-xl flex items-center justify-between gap-3 ${className}`}
-      {...props}
-    >
-      {children}
-    </div>
-  );
+export function CardFooter({ children, className = '' }) {
+  return <div className={`mt-4 pt-3 border-t border-line flex items-center justify-between gap-2 ${className}`}>{children}</div>;
 }
-

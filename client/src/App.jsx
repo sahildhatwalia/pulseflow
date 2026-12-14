@@ -22,9 +22,11 @@ import {
 } from './services/api.js';
 
 // Lazy-loaded pages & views for code splitting
+const PublicHome = lazy(() => import('./pages/PublicHome.jsx'));
+const DepartmentWaits = lazy(() => import('./pages/DepartmentWaits.jsx'));
+const PlanVisit = lazy(() => import('./pages/PlanVisit.jsx'));
 const Login = lazy(() => import('./pages/Login.jsx'));
 const Onboarding = lazy(() => import('./pages/Onboarding.jsx'));
-const PatientAccess = lazy(() => import('./pages/PatientAccess.jsx'));
 const NotFound = lazy(() => import('./pages/NotFound.jsx'));
 
 const DashboardView = lazy(() =>
@@ -54,9 +56,9 @@ const PatientPortal = lazy(() =>
 
 function PageLoader() {
   return (
-    <div className="min-h-[60vh] flex flex-col items-center justify-center gap-2 text-slate-500">
-      <Loader2 className="w-6 h-6 animate-spin text-teal-600" />
-      <span className="text-xs font-medium">Loading clinical view...</span>
+    <div className="min-h-[60vh] flex flex-col items-center justify-center gap-2 text-muted">
+      <Loader2 className="w-6 h-6 animate-spin text-primary" />
+      <span className="text-[14px] font-bold">Loading view...</span>
     </div>
   );
 }
@@ -327,14 +329,22 @@ export default function App() {
   return (
     <Suspense fallback={<PageLoader />}>
       <Routes>
+        {/* Entry page (Login split view) + Public patient & visitor routes (Zero PHI) */}
+        <Route path="/" element={<Login />} />
+        <Route path="/check-token" element={<PublicHome />} />
+        <Route path="/departments" element={<DepartmentWaits />} />
+        <Route path="/plan-visit" element={<PlanVisit />} />
+        <Route path="/patient" element={<PublicHome />} />
+
+        {/* Auth & onboarding */}
         <Route path="/login" element={<Login />} />
-        <Route path="/patient" element={<PatientAccess />} />
         <Route path="/onboarding" element={<Onboarding />} />
         <Route path="/onboarding/verify" element={<Onboarding />} />
         <Route path="/onboarding/facility" element={<Onboarding />} />
 
+        {/* Protected staff & logged-in patient portal routes */}
         <Route
-          path="/"
+          path="/workspace"
           element={
             <ProtectedRoute>
               <DefaultRedirect />

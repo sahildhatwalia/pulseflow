@@ -5,54 +5,43 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: [
-          'Inter',
-          'ui-sans-serif',
-          'system-ui',
-          '-apple-system',
-          'BlinkMacSystemFont',
-          '"Segoe UI"',
-          'Roboto',
-          'sans-serif',
-        ],
-        mono: [
-          '"JetBrains Mono"',
-          'ui-monospace',
-          'SFMono-Regular',
-          'Menlo',
-          'Monaco',
-          'Consolas',
-          'monospace',
-        ],
+        sans: ['"Atkinson Hyperlegible"', 'system-ui', '-apple-system', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       colors: {
+        primary: 'var(--color-primary)',
+        soft: 'var(--color-soft)',
+        accent: 'var(--color-accent)',
+        bg: 'var(--color-bg)',
+        surface: 'var(--color-surface)',
+        ink: 'var(--color-text)',
+        muted: 'var(--color-muted)',
+        line: 'var(--color-line)',
+        low: 'var(--color-low)',
+        mid: 'var(--color-mid)',
+        high: 'var(--color-high)',
         brand: {
-          50: '#f0fdfa',
-          100: '#ccfbf1',
-          200: '#99f6e4',
-          300: '#5eead4',
-          400: '#2dd4bf',
-          500: '#14b8a6',
-          600: '#0d9488',
-          700: '#0f766e',
-          800: '#115e59',
-          900: '#134e4a',
-          950: '#042f2e',
+          50: '#e7f4f1',
+          100: '#cfe9e3',
+          500: '#0f6b6b',
+          600: '#0f6b6b',
+          700: '#0b5353',
+          900: '#14312f',
         },
         esi: {
-          1: '#dc2626', // Critical / Resuscitation (Red)
-          2: '#ea580c', // Emergent (Orange)
-          3: '#d97706', // Urgent (Amber)
-          4: '#16a34a', // Less Urgent (Green)
-          5: '#2563eb', // Non-Urgent (Blue)
+          1: 'var(--color-high)',
+          2: 'var(--color-accent)',
+          3: 'var(--color-mid)',
+          4: 'var(--color-low)',
+          5: 'var(--color-primary)',
         },
       },
-      boxShadow: {
-        surface: '0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 3px 0 rgb(15 23 42 / 0.03)',
-        elevated: '0 4px 12px -2px rgb(15 23 42 / 0.08), 0 2px 4px -2px rgb(15 23 42 / 0.04)',
+      borderRadius: {
+        card: '16px',
+        control: '10px',
+        pill: '999px',
       },
     },
   },
   plugins: [],
 };
-

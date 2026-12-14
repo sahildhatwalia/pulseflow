@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import {
   LayoutGrid,
   Table as TableIcon,
@@ -311,8 +310,7 @@ export function LiveQueueView({
               </tr>
             </TableHeader>
             <TableBody>
-              <AnimatePresence initial={false}>
-                {filteredQueue.map((p) => {
+              {filteredQueue.map((p) => {
                   const elapsed = getElapsedMinutes(p.arrivalTime, nowTs);
                   const esiMeta = ESI_META[Number(p.esiLevel)] || ESI_META[3];
                   const isWaiting = ['checked_in', 'in_triage', 'triage_completed', 'waiting_for_bed'].includes(p.status);
@@ -321,13 +319,9 @@ export function LiveQueueView({
                   const maskedLabel = p.maskedName || maskFullName(p.phi?.legalFullName || 'Patient');
 
                   return (
-                    <motion.tr
+                    <tr
                       key={p.id}
-                      layout
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      className={`border-l-4 ${esiMeta.borderLeft} hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors`}
+                      className={`border-l-4 ${esiMeta.borderLeft} hover:bg-soft/45 transition-colors`}
                     >
                       <TableCell mono>
                         <div className="font-bold text-slate-900 dark:text-white">{p.displayToken}</div>
@@ -452,10 +446,9 @@ export function LiveQueueView({
                           )}
                         </div>
                       </TableCell>
-                    </motion.tr>
+                    </tr>
                   );
                 })}
-              </AnimatePresence>
             </TableBody>
           </Table>
         </Card>
@@ -488,10 +481,9 @@ export function LiveQueueView({
                       const exceedsThreshold =
                         col.key !== 'treatment' && elapsed > esiMeta.targetMinutes;
                       return (
-                        <motion.div
+                        <div
                           key={p.id}
-                          layout
-                          className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 border-l-4 ${esiMeta.borderLeft} rounded-xl p-3 space-y-2 shadow-surface`}
+                          className={`bg-surface border border-line border-l-4 ${esiMeta.borderLeft} rounded-card p-3.5 space-y-2`}
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-mono text-sm font-bold text-slate-900 dark:text-white">
@@ -536,7 +528,7 @@ export function LiveQueueView({
                               </Button>
                             )}
                           </div>
-                        </motion.div>
+                        </div>
                       );
                     })
                   )}

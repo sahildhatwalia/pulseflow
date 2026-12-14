@@ -3,7 +3,7 @@ import React from 'react';
 export function Table({ className = '', children, ...props }) {
   return (
     <div className="w-full overflow-x-auto">
-      <table className={`w-full text-left border-collapse text-xs sm:text-sm ${className}`} {...props}>
+      <table className={`w-full text-left border-collapse text-[15px] ${className}`} {...props}>
         {children}
       </table>
     </div>
@@ -13,7 +13,7 @@ export function Table({ className = '', children, ...props }) {
 export function TableHeader({ className = '', children, ...props }) {
   return (
     <thead
-      className={`bg-slate-50 dark:bg-slate-950/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800 ${className}`}
+      className={`bg-bg text-[13px] font-bold uppercase tracking-wider text-muted border-b border-line ${className}`}
       {...props}
     >
       {children}
@@ -23,10 +23,7 @@ export function TableHeader({ className = '', children, ...props }) {
 
 export function TableBody({ className = '', children, ...props }) {
   return (
-    <tbody
-      className={`divide-y divide-slate-100 dark:divide-slate-800/80 text-slate-700 dark:text-slate-300 ${className}`}
-      {...props}
-    >
+    <tbody className={`divide-y divide-line text-ink ${className}`} {...props}>
       {children}
     </tbody>
   );
@@ -34,10 +31,7 @@ export function TableBody({ className = '', children, ...props }) {
 
 export function TableRow({ className = '', children, ...props }) {
   return (
-    <tr
-      className={`transition-colors hover:bg-slate-50/90 dark:hover:bg-slate-800/40 ${className}`}
-      {...props}
-    >
+    <tr className={`transition-colors hover:bg-soft/45 ${className}`} {...props}>
       {children}
     </tr>
   );
@@ -46,7 +40,7 @@ export function TableRow({ className = '', children, ...props }) {
 export function TableHead({ className = '', align = 'left', children, ...props }) {
   const alignClass = align === 'right' ? 'text-right' : align === 'center' ? 'text-center' : 'text-left';
   return (
-    <th scope="col" className={`px-4 py-3 font-semibold whitespace-nowrap ${alignClass} ${className}`} {...props}>
+    <th scope="col" className={`px-4 py-3 font-bold whitespace-nowrap ${alignClass} ${className}`} {...props}>
       {children}
     </th>
   );
@@ -63,4 +57,3 @@ export function TableCell({ className = '', align = 'left', mono = false, childr
     </td>
   );
 }
-

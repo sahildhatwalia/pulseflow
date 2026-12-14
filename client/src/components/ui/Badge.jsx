@@ -13,19 +13,19 @@ import {
 } from 'lucide-react';
 
 const BADGE_VARIANTS = {
-  neutral: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
-  primary: 'bg-teal-50 text-teal-800 border-teal-200 dark:bg-teal-950/70 dark:text-teal-300 dark:border-teal-800',
-  info: 'bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-950/70 dark:text-blue-300 dark:border-blue-800',
-  success: 'bg-green-50 text-green-800 border-green-200 dark:bg-green-950/70 dark:text-green-300 dark:border-green-800',
-  warning: 'bg-amber-50 text-amber-900 border-amber-200 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-800',
-  orange: 'bg-orange-50 text-orange-900 border-orange-200 dark:bg-orange-950/70 dark:text-orange-300 dark:border-orange-800',
-  danger: 'bg-red-50 text-red-800 border-red-200 dark:bg-red-950/70 dark:text-red-300 dark:border-red-800',
+  neutral: 'bg-bg text-muted border-line',
+  primary: 'bg-soft text-primary border-primary/35',
+  info: 'bg-soft text-primary border-line',
+  success: 'bg-soft text-low border-low/35',
+  warning: 'bg-soft text-mid border-mid/35',
+  orange: 'bg-soft text-accent border-accent/40',
+  danger: 'bg-soft text-high border-high/40',
 };
 
 export function Badge({ children, variant = 'neutral', className = '', ...props }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-semibold tracking-tight leading-tight whitespace-nowrap ${
+      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-pill border text-[12px] font-bold tracking-tight leading-tight whitespace-nowrap ${
         BADGE_VARIANTS[variant] || BADGE_VARIANTS.neutral
       } ${className}`}
       {...props}
