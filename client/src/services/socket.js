@@ -10,6 +10,10 @@ export function getSocket() {
       reconnection: true,
       reconnectionAttempts: 20,
       reconnectionDelay: 1000,
+      auth: (cb) => {
+        const token = typeof window !== 'undefined' ? localStorage.getItem('pulseflow_token') : null;
+        cb({ token });
+      },
     });
   }
   return socketInstance;

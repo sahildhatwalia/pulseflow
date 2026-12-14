@@ -36,7 +36,8 @@ import {
   Users,
 } from 'lucide-react';
 import { logoutUser, fetchPatientByToken } from '../services/api.js';
-import { HospitalRoleSwitcher } from './HospitalRoleSwitcher.jsx';
+import { LanguageControl } from '../components/LanguageControl.jsx';
+import { useLanguage } from '../context/LanguageContext.jsx';
 
 // ─── Care Pathway Configuration ───────────────────────────────────────────────
 const CARE_STEPS = [
@@ -80,7 +81,7 @@ const QUICK_SYMPTOMS = [
 const FAQS = [
   {
     q: 'How is my waiting time determined?',
-    a: 'Hospital Queue Prediction System uses the clinical Emergency Severity Index (ESI 1-5). Patients experiencing life-threatening conditions (ESI 1 & 2) receive immediate care, regardless of arrival time. Your position updates dynamically based on current medical priority and hospital physician capacity.',
+    a: 'PulseFlow uses the clinical Emergency Severity Index (ESI 1-5). Patients experiencing life-threatening conditions (ESI 1 & 2) receive immediate care, regardless of arrival time. Your position updates dynamically based on current medical priority and hospital physician capacity.',
   },
   {
     q: 'What should I do if my symptoms become worse while waiting?',
@@ -92,11 +93,11 @@ const FAQS = [
   },
   {
     q: 'How will I be alerted when an exam room is ready for me?',
-    a: 'The Hospital Queue Prediction System will flash your Ticket Token on this portal and on the waiting lounge departure displays. If you provided your mobile number at check-in, an automated SMS alert will also be sent.',
+    a: 'PulseFlow will flash your Ticket Token on this portal and on the waiting lounge departure displays. If you provided your mobile number at check-in, an automated SMS alert will also be sent.',
   },
   {
     q: 'Is my personal medical information visible on public displays?',
-    a: 'No. The Hospital Queue Prediction System adheres strictly to HIPAA Safe Harbor guidelines (45 CFR § 164.312). Public lobby monitors and boards display only anonymized ticket tokens (e.g. PT-4190). Your legal name and diagnosis are completely confidential.',
+    a: 'No. PulseFlow adheres strictly to HIPAA Safe Harbor guidelines (45 CFR § 164.312). Public lobby monitors and boards display only anonymized ticket tokens (e.g. PT-4190). Your legal name and diagnosis are completely confidential.',
   },
 ];
 
@@ -221,6 +222,7 @@ export function PatientPortal({ patients = [], departments = [], onCheckInSubmit
   const [theme, setTheme] = useState(() => localStorage.getItem('pulseflow-theme') || 'light');
   const [copiedToken, setCopiedToken] = useState(false);
   const [openFaq, setOpenFaq] = useState(0);
+  const { t, elderMode } = useLanguage();
 
   // Lookup state
   const [lookupQuery, setLookupQuery] = useState(() => localStorage.getItem('pulseflow_last_ticket') || '');
@@ -261,10 +263,15 @@ export function PatientPortal({ patients = [], departments = [], onCheckInSubmit
     localStorage.setItem('pulseflow-theme', theme);
   }, [theme]);
 
+  // Derive live tracked patient from socket patients list without calling setState in useEffect
+  const resolvedTrackedPatient = trackedPatient
+    ? patients.find(p => p.id === trackedPatient.id || p.displayToken === trackedPatient.displayToken) || trackedPatient
+    : null;
+
   // Find active patient entry: first check logged-in email, then tracked patient
   const myQueueEntry = patients.find(
     p => p.phi?.email === patientEmail && p.status !== 'discharged'
-  ) || trackedPatient;
+  ) || resolvedTrackedPatient;
 
   // Calculate waiting list in patient's department and dynamic queue position
   const deptWaitingPatients = patients.filter(
@@ -275,13 +282,6 @@ export function PatientPortal({ patients = [], departments = [], onCheckInSubmit
   const myQueueRank = myQueueEntry 
     ? deptWaitingPatients.findIndex(p => p.id === myQueueEntry.id || p.displayToken === myQueueEntry.displayToken) + 1 
     : 0;
-
-  // Refresh tracked patient when patients socket array updates
-  useEffect(() => {
-    if (!trackedPatient) return;
-    const fresh = patients.find(p => p.id === trackedPatient.id || p.displayToken === trackedPatient.displayToken);
-    if (fresh) setTrackedPatient(fresh);
-  }, [patients]);
 
   // Copy Ticket Token Helper
   const handleCopyToken = (token) => {
@@ -414,18 +414,27 @@ export function PatientPortal({ patients = [], departments = [], onCheckInSubmit
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-base sm:text-lg font-black tracking-tight text-slate-900 dark:text-white truncate">Hospital Queue Prediction System</span>
+                <span className="text-base sm:text-lg font-black tracking-tight text-slate-900 dark:text-white truncate">PulseFlow</span>
                 <span className="text-[10px] font-bold bg-teal-50 text-teal-700 dark:bg-cyan-950 dark:text-cyan-300 border border-teal-200 dark:border-cyan-800/70 px-2 py-0.5 rounded-full shrink-0">
                   Patient Portal
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">St. Jude Health Network · Live Telemetry</p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">{t.hospitalName} · {t.accreditation}</p>
             </div>
           </div>
 
           {/* User Controls */}
-          <div className="flex items-center gap-2 ml-auto">
-            <HospitalRoleSwitcher />
+          <div className="flex items-center gap-2 ml-auto flex-wrap">
+            <LanguageControl
+              showElderToggle
+              showSpeak={Boolean(myQueueEntry)}
+              speakMessage={
+                myQueueEntry
+                  ? `${myQueueEntry.displayToken}. ${t.statusLabels?.[myQueueEntry.status] || myQueueEntry.status}. ${t.waitCol} ${myQueueEntry.estimatedWaitMinutes ?? 15} ${t.minutes}.`
+                  : ''
+              }
+              compact
+            />
             <button
               onClick={() => setTheme(t => t === 'dark' ? 'light' : 'dark')}
               className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 transition-all cursor-pointer"
@@ -1306,12 +1315,12 @@ export function PatientPortal({ patients = [], departments = [], onCheckInSubmit
             {/* Direct Hospital Contact Buttons */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <a
-                href="tel:911"
+                href="tel:108"
                 className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-center hover:bg-rose-100 transition-colors cursor-pointer group"
               >
                 <Phone className="w-5 h-5 text-rose-600 mx-auto mb-1 group-hover:scale-110 transition-transform" />
-                <div className="text-xs font-bold text-rose-700 dark:text-rose-300">Call 911</div>
-                <div className="text-[11px] text-rose-600/80">Immediate Emergency</div>
+                <div className="text-xs font-bold text-rose-700 dark:text-rose-300">Call 108 / 112</div>
+                <div className="text-[11px] text-rose-600/80">India Emergency Ambulance</div>
               </a>
               <div className="p-4 rounded-2xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800/60 text-center">
                 <Stethoscope className="w-5 h-5 text-teal-600 mx-auto mb-1" />
@@ -1400,7 +1409,7 @@ export function PatientPortal({ patients = [], departments = [], onCheckInSubmit
 
       {/* ── DESKTOP FOOTER ────────────────────────────────────────────────── */}
       <footer className="hidden sm:block border-t border-slate-200 dark:border-slate-900 bg-white/80 dark:bg-slate-950/80 px-6 py-4 text-center text-xs text-slate-400 dark:text-slate-500">
-        PulseFlow Patient Portal © 2026 · St. Jude Health Network · HIPAA Safe Harbor Certified · 45 CFR § 164.312
+        PulseFlow Patient Portal © 2026 · Indraprastha Care Hospital · NABH &amp; ABDM Compliant · {elderMode ? 'Senior Mode Active' : 'HIPAA Safeguards'}
       </footer>
 
     </div>

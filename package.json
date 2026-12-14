@@ -1,5 +1,5 @@
 {
-  "name": "react-example",
+  "name": "pulseflow",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -8,16 +8,23 @@
     "build": "vite build --config client/vite.config.js",
     "preview": "vite preview",
     "clean": "rm -rf dist",
-    "lint": "vite build",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "seed": "node server/src/seed.js",
     "start": "node server/src/server.js"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^4.22.3",
+    "express-rate-limit": "^8.7.6",
     "groq-sdk": "^1.6.0",
+    "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
     "lucide-react": "^0.546.0",
     "mongoose": "^9.10.2",
@@ -25,19 +32,30 @@
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "react-router-dom": "^7.18.4",
+    "recharts": "^3.11.3",
     "socket.io": "^4.8.3",
     "socket.io-client": "^4.8.3",
-    "vite": "^8.3.0"
+    "vite": "^8.3.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
     "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
     "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "jsdom": "^29.1.1",
+    "prettier": "^3.10.3",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
   }
 }

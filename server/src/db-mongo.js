@@ -1,8 +1,17 @@
 import mongoose from 'mongoose';
+import bcrypt from 'bcryptjs';
 import { Department, Provider, RoomBay, Patient, AuditLog } from './models/index.js';
 import { generatePatientDisplayToken, generateAuditHash } from './hipaa.js';
 import { recalculateDepartmentQueue } from './predictionEngine.js';
-import { db as memoryDb } from './db.js';
+import { config } from './config/env.js';
+import { AppError } from './middleware/errorHandler.js';
+import {
+  db as memoryDb,
+  SEED_DEPARTMENTS,
+  SEED_PROVIDERS,
+  SEED_ROOMS,
+  buildSeedPatients,
+} from './db.js';
 
 class MongoDatabase {
   constructor() {
@@ -11,39 +20,40 @@ class MongoDatabase {
   }
 
   async connect() {
-    if (process.env.USE_MEMORY_DB === 'true') {
+    if (config.useMemoryDb) {
       this.useMemory = true;
-      console.log('💡 Running with high-performance in-memory hospital database & telemetry.');
+      console.log('Running with in-memory hospital database.');
       return;
     }
     try {
-      const uri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/pulseflow';
-      const connectPromise = mongoose.connect(uri, { serverSelectionTimeoutMS: 1500 });
-      const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Connection timeout')), 1500));
+      const connectPromise = mongoose.connect(config.mongoUri, { serverSelectionTimeoutMS: 1500 });
+      const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('Connection timeout')), 1500)
+      );
       await Promise.race([connectPromise, timeoutPromise]);
       this.useMemory = false;
-      console.log('✅ Connected to MongoDB');
-      
-      const deptCount = await Department.countDocuments();
-      const providerCount = await Provider.countDocuments();
-      // Re-seed if departments missing OR providers are fewer than expected
-      if (deptCount === 0 || providerCount < 6) {
-        console.log('🌱 Seeding initial MongoDB data...');
+      console.log('Connected to MongoDB');
+
+      const [deptCount, providerCount] = await Promise.all([
+        Department.countDocuments(),
+        Provider.countDocuments(),
+      ]);
+
+      if (deptCount === 0 || providerCount < SEED_PROVIDERS.length) {
+        console.log('Seeding initial MongoDB hospital records...');
         await this.seedInitialData();
       } else {
-        // Ensure all demo providers exist without throwing duplicate id errors
-        for (const prov of this.memoryDb.getProviders()) {
+        for (const prov of SEED_PROVIDERS) {
           await Provider.updateOne(
-            { $or: [{ email: prov.email }, { id: prov.id }] },
-            { $set: prov },
+            { email: prov.email },
+            { $setOnInsert: prov },
             { upsert: true }
           ).catch(() => {});
         }
       }
     } catch (err) {
       this.useMemory = true;
-      console.warn('⚠️ MongoDB not available (' + err.message + ').');
-      console.log('💡 Running with high-performance in-memory hospital database & telemetry.');
+      console.warn(`MongoDB unavailable (${err.message}). Falling back to in-memory database.`);
     }
   }
 
@@ -53,46 +63,20 @@ class MongoDatabase {
       Provider.deleteMany({}),
       RoomBay.deleteMany({}),
       Patient.deleteMany({}),
-      AuditLog.deleteMany({})
+      AuditLog.deleteMany({}),
     ]);
 
-    const initialDepts = [
-      { id: 'dept-ed', name: 'Emergency Department', code: 'ED', description: 'Main Adult Emergency Medicine, Acute Care, and Rapid Stabilization', totalBeds: 24, occupiedBeds: 18, activePhysicians: 4, activeNurses: 8, targetDoorToDoctorMinutes: 30, isDiverting: false, surgeStatus: 'moderate', averageWaitMinutes: 28, queueCount: 7 },
-      { id: 'dept-uc', name: 'Urgent Care Center', code: 'UC', description: 'Sub-acute illness, minor injuries, fractures, and rapid clinic care', totalBeds: 12, occupiedBeds: 7, activePhysicians: 2, activeNurses: 4, targetDoorToDoctorMinutes: 20, isDiverting: false, surgeStatus: 'normal', averageWaitMinutes: 18, queueCount: 5 },
-      { id: 'dept-ped', name: 'Pediatric Emergency', code: 'PED', description: 'Dedicated children and adolescent acute emergency wing', totalBeds: 14, occupiedBeds: 9, activePhysicians: 2, activeNurses: 5, targetDoorToDoctorMinutes: 25, isDiverting: false, surgeStatus: 'normal', averageWaitMinutes: 22, queueCount: 4 },
-      { id: 'dept-trauma', name: 'Trauma & Critical Resus', code: 'TRAUMA', description: 'Level 1 Trauma resuscitation bays', totalBeds: 6, occupiedBeds: 3, activePhysicians: 3, activeNurses: 6, targetDoorToDoctorMinutes: 0, isDiverting: false, surgeStatus: 'normal', averageWaitMinutes: 0, queueCount: 1 },
-    ];
-    await Department.insertMany(initialDepts);
-
-    const initialProviders = [
-      { id: 'prov-admin',       name: 'Jane Admin',          role: 'Administrator',       departmentId: 'dept-ed',    email: 'admin@mediqueue.com',        status: 'on_duty' },
-      { id: 'prov-doctor',      name: 'Dr. Aisha Kapoor',    role: 'Clinical Provider',   departmentId: 'dept-ed',    email: 'doctor@mediqueue.com',       status: 'on_duty' },
-      { id: 'prov-nurse',       name: 'Marcus Chen, RN',     role: 'Charge Nurse',        departmentId: 'dept-ed',    email: 'nurse@mediqueue.com',        status: 'on_duty' },
-      { id: 'prov-reception',   name: 'Priya Sharma',        role: 'Hospital Operations', departmentId: 'dept-ed',    email: 'reception@mediqueue.com',    status: 'on_duty' },
-      { id: 'prov-supervisor',  name: 'Dr. Sam Okonkwo',     role: 'Clinical Supervisor', departmentId: 'dept-trauma',email: 'supervisor@mediqueue.com',   status: 'on_duty' },
-      { id: 'prov-staff',       name: 'John Staff, RN',      role: 'Clinical Provider',   departmentId: 'dept-uc',    email: 'staff@mediqueue.com',        status: 'on_duty' },
-    ];
-    await Provider.insertMany(initialProviders);
-
-    const initialRooms = [
-      { id: 'bay-1', departmentId: 'dept-ed', name: 'Exam Bay 01', type: 'Acute Exam', status: 'occupied', currentPatientToken: 'PT-4190' },
-      { id: 'bay-3', departmentId: 'dept-ed', name: 'Exam Bay 03', type: 'Acute Exam', status: 'vacant' },
-      { id: 'bay-12', departmentId: 'dept-trauma', name: 'Resus Bay Alpha', type: 'Trauma/Resus', status: 'occupied', currentPatientToken: 'PT-9901' },
-    ];
-    await RoomBay.insertMany(initialRooms);
-
-    const samplePatients = [
-      {
-        id: 'pat-1', displayToken: 'PT-8941', departmentId: 'dept-ed', esiLevel: 2, chiefComplaint: 'Substernal chest pressure',
-        status: 'in_treatment', calculatedPriorityScore: 92, estimatedWaitMinutes: 0, arrivalTime: new Date(),
-        phi: { email: 'patient@mediqueue.com', legalFullName: 'Demo Patient' }
-      }
-    ];
-    await Patient.insertMany(samplePatients);
+    await Department.insertMany(SEED_DEPARTMENTS);
+    await Provider.insertMany(SEED_PROVIDERS);
+    await RoomBay.insertMany(SEED_ROOMS);
+    await Patient.insertMany(buildSeedPatients());
 
     await this.addAuditLog({
-      userId: 'system-init', userName: 'Hospital System Engine', userRole: 'System Engine',
-      action: 'SYSTEM_MIGRATION', details: 'Successfully migrated backend architecture to MongoDB.',
+      userId: 'system-init',
+      userName: 'PulseFlow System Engine',
+      userRole: 'System Engine',
+      action: 'SYSTEM_SEED',
+      details: 'Database initialized idempotently for Indraprastha Care Hospital.',
       ipAddress: '127.0.0.1',
     });
 
@@ -101,28 +85,25 @@ class MongoDatabase {
 
   async addAuditLog(entry) {
     const timestamp = new Date();
-    const id = `audit-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`;
-    
-    // We await for the creation to complete
-    const log = await AuditLog.create({
+    const id = `audit-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
+    return AuditLog.create({
       ...entry,
       id,
       timestamp,
       tamperHash: generateAuditHash({ ...entry, timestamp: timestamp.toISOString() }),
     });
-    return log;
   }
 
   async getAuditLogs() {
-    return await AuditLog.find().sort({ timestamp: -1 }).limit(50);
+    return AuditLog.find().sort({ timestamp: -1 }).limit(100).lean();
   }
 
   async getDepartments() {
-    return await Department.find().lean();
+    return Department.find().lean();
   }
 
   async getDepartment(id) {
-    return await Department.findOne({ id }).lean();
+    return Department.findOne({ id }).lean();
   }
 
   async updateDepartment(id, updates, user) {
@@ -135,7 +116,9 @@ class MongoDatabase {
 
     if (updates.isDiverting !== undefined && updates.isDiverting !== prevDiversion) {
       await this.addAuditLog({
-        userId: user.id, userName: user.name, userRole: user.role,
+        userId: user.id,
+        userName: user.name,
+        userRole: user.role,
         action: 'DIVERSION_TOGGLED',
         details: `Ambulance diversion for ${dept.name} toggled to ${updates.isDiverting ? 'ACTIVE' : 'INACTIVE'}`,
         ipAddress: '10.24.11.90',
@@ -144,81 +127,133 @@ class MongoDatabase {
 
     if (updates.activePhysicians !== undefined || updates.activeNurses !== undefined) {
       await this.addAuditLog({
-        userId: user.id, userName: user.name, userRole: user.role,
+        userId: user.id,
+        userName: user.name,
+        userRole: user.role,
         action: 'STAFF_REALLOCATION',
-        details: `Updated staffing for ${dept.name}: ${dept.activePhysicians} Physicians, ${dept.activeNurses} Nurses`,
+        details: `Updated staffing for ${dept.name}: ${dept.activePhysicians} MDs, ${dept.activeNurses} RNs`,
         ipAddress: '10.24.11.90',
       });
       await this.recalculateAllWaitTimes();
     }
 
-    return dept;
+    return dept.toObject();
   }
 
   async getProviders() {
-    return await Provider.find().lean();
+    return Provider.find().select('-passwordHash').lean();
+  }
+
+  async authenticateUser(email, password) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const user = await Provider.findOne({ email: cleanEmail }).lean();
+    if (!user || !user.passwordHash) return null;
+    const ok = await bcrypt.compare(password, user.passwordHash);
+    if (!ok) return null;
+    const { passwordHash: _ph, ...safe } = user;
+    return safe;
   }
 
   async registerProvider(data) {
+    const cleanEmail = data.email.trim().toLowerCase();
+    const exists = await Provider.findOne({ email: cleanEmail }).lean();
+    if (exists) {
+      throw new AppError('An account with this email already exists.', 409, 'EMAIL_EXISTS');
+    }
+
     const id = `prov-${Date.now()}`;
-    const newProvider = await Provider.create({
+    const passwordHash = await bcrypt.hash(data.password, 10);
+    const mappedRole =
+      data.role === 'clinical'
+        ? 'Clinical Provider'
+        : data.role === 'patient'
+        ? 'Patient'
+        : 'Hospital Operations';
+
+    const created = await Provider.create({
       id,
-      name: data.name,
-      role: data.role,
-      departmentId: data.departmentId,
+      name: `${data.firstName} ${data.lastName}`.trim(),
+      role: mappedRole,
+      departmentId: data.department || 'dept-ed',
+      facility: data.facility || 'indraprastha-delhi',
       status: 'on_duty',
-      email: data.email,
+      email: cleanEmail,
+      passwordHash,
       npi: data.npi,
-      facility: data.facility
     });
-    
+
     await this.addAuditLog({
-      userId: id, userName: data.name, userRole: data.role,
+      userId: id,
+      userName: created.name,
+      userRole: mappedRole,
       action: 'PROVIDER_REGISTERED',
-      details: `New clinical provider registered and paired with ${data.departmentId}.`,
+      details: `New ${mappedRole} account registered for ${created.facility}.`,
       ipAddress: '10.24.11.99',
     });
-    
-    return newProvider;
+
+    const { passwordHash: _ph, ...safe } = created.toObject();
+    return safe;
   }
 
   async getRooms() {
-    return await RoomBay.find().lean();
+    return RoomBay.find().lean();
   }
 
   async updateRoom(id, updates) {
-    return await RoomBay.findOneAndUpdate({ id }, updates, { new: true }).lean();
+    return RoomBay.findOneAndUpdate({ id }, updates, { new: true }).lean();
   }
 
   async getAllPatients() {
-    return await Patient.find().lean();
+    return Patient.find().lean();
   }
 
   async getPatient(id) {
-    return await Patient.findOne({ id }).lean();
+    return Patient.findOne({ id }).lean();
   }
 
   async getPatientByToken(token) {
     const cleanToken = token.trim().toUpperCase();
-    return await Patient.findOne({ displayToken: cleanToken }).lean();
+    return Patient.findOne({ displayToken: cleanToken }).lean();
   }
 
   async getPatientByEmail(email) {
-    // Targeted indexed query — avoids loading the full patient collection
-    return await Patient.findOne({ 'phi.email': email }).lean();
+    return Patient.findOne({ 'phi.email': String(email || '').trim().toLowerCase() }).lean();
+  }
+
+  async revealPatientPhi(patientId, actor, ipAddress = '127.0.0.1') {
+    const patient = await Patient.findOne({ id: patientId }).lean();
+    if (!patient) return null;
+
+    await this.addAuditLog({
+      userId: actor.id,
+      userName: actor.name,
+      userRole: actor.role,
+      action: 'PHI_REVEALED',
+      patientToken: patient.displayToken,
+      details: `Authorized staff revealed protected identity fields for token ${patient.displayToken}.`,
+      ipAddress,
+    });
+
+    return patient.phi || {};
   }
 
   async checkInPatient(data) {
     const id = `pat-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const displayToken = generatePatientDisplayToken();
-    const esiLevel = data.esiLevel || 3;
+    const esiLevel = Number(data.esiLevel) || 3;
+    const ageNum = data.age !== undefined ? Number(data.age) : undefined;
+    const isSeniorCitizen = Boolean(data.isSeniorCitizen || (ageNum !== undefined && ageNum >= 60));
 
     const newPatient = await Patient.create({
       id,
       displayToken,
-      departmentId: data.departmentId,
+      departmentId: data.departmentId || 'dept-ed',
+      facilityId: 'indraprastha-delhi',
       esiLevel,
       chiefComplaint: data.chiefComplaint,
+      age: ageNum,
+      sex: data.sex || 'O',
+      isSeniorCitizen,
       status: 'checked_in',
       arrivalTime: new Date(),
       calculatedPriorityScore: 50,
@@ -228,15 +263,19 @@ class MongoDatabase {
         legalFullName: data.legalFullName,
         dateOfBirth: data.dateOfBirth,
         mrn: data.mrn || `MRN-${Math.floor(100000 + Math.random() * 900000)}`,
-        phoneNumber: data.phoneNumber || '+91 98000 0000',
+        abhaId: data.abhaId,
+        phoneNumber: data.phoneNumber || '+91 98000 00000',
         emergencyContact: data.emergencyContact || 'None provided',
       },
     });
 
     await this.addAuditLog({
-      userId: data.recordedBy.id, userName: data.recordedBy.name, userRole: data.recordedBy.role,
-      action: 'PATIENT_INTAKE', patientToken: displayToken,
-      details: `Intake recorded for ${displayToken}. Assigned preliminary ESI Level ${esiLevel}.`,
+      userId: data.recordedBy?.id || 'system',
+      userName: data.recordedBy?.name || 'Intake Desk',
+      userRole: data.recordedBy?.role || 'Staff',
+      action: 'PATIENT_INTAKE',
+      patientToken: displayToken,
+      details: `Intake recorded for ${displayToken}. ESI Level ${esiLevel}.`,
       ipAddress: '10.24.11.84',
     });
 
@@ -244,69 +283,103 @@ class MongoDatabase {
     return newPatient.toObject();
   }
 
-  async updatePatientStatus(patientId, newStatus, extra) {
-    const patient = await Patient.findOne({ id: patientId });
-    if (!patient) return null;
+  async updatePatientStatus(patientId, newStatus, extra = {}) {
+    const executeUpdate = async (session = null) => {
+      const patientQuery = Patient.findOne({ id: patientId });
+      if (session) patientQuery.session(session);
+      const patient = await patientQuery;
+      if (!patient) return null;
 
-    const oldStatus = patient.status;
-    patient.status = newStatus;
+      const oldStatus = patient.status;
+      patient.status = newStatus;
 
-    if (extra.esiLevel) patient.esiLevel = extra.esiLevel;
-    if (extra.vitals) patient.vitals = extra.vitals;
+      if (extra.esiLevel) patient.esiLevel = extra.esiLevel;
+      if (extra.vitals) patient.vitals = extra.vitals;
 
-    if (newStatus === 'in_triage' && !patient.triageTime) {
-      patient.triageTime = new Date();
-    }
-    if (newStatus === 'in_treatment') {
-      patient.treatmentStartTime = new Date();
-      patient.estimatedWaitMinutes = 0;
-    }
-    if (newStatus === 'discharged') {
-      patient.dischargedTime = new Date();
-      patient.estimatedWaitMinutes = 0;
-      if (patient.assignedRoomId) {
-        await RoomBay.findOneAndUpdate({ id: patient.assignedRoomId }, { status: 'cleaning', currentPatientToken: null });
+      if (newStatus === 'in_triage' && !patient.triageTime) patient.triageTime = new Date();
+      if (newStatus === 'in_treatment') {
+        patient.treatmentStartTime = new Date();
+        patient.estimatedWaitMinutes = 0;
       }
+
+      if (extra.assignedRoomId) {
+        // Atomic conditional lock prevents double-booking across concurrent requests
+        const room = await RoomBay.findOneAndUpdate(
+          { id: extra.assignedRoomId, status: { $in: ['vacant', 'available'] } },
+          { status: 'occupied', currentPatientToken: patient.displayToken },
+          { new: true, ...(session ? { session } : {}) }
+        );
+        if (!room) {
+          throw new AppError(
+            'Selected room bay is already occupied or unavailable.',
+            409,
+            'ROOM_CONFLICT'
+          );
+        }
+        patient.assignedRoomId = room.id;
+        patient.assignedRoomName = room.name;
+      }
+
+      if (newStatus === 'discharged') {
+        patient.dischargedTime = new Date();
+        patient.estimatedWaitMinutes = 0;
+        if (patient.assignedRoomId) {
+          await RoomBay.findOneAndUpdate(
+            { id: patient.assignedRoomId },
+            { status: 'cleaning', currentPatientToken: null },
+            session ? { session } : {}
+          );
+        }
+      }
+
+      if (extra.assignedProviderId) {
+        patient.assignedProviderId = extra.assignedProviderId;
+        const provider = await Provider.findOne({ id: extra.assignedProviderId }).lean();
+        if (provider) patient.assignedProviderName = provider.name;
+      }
+
+      await patient.save(session ? { session } : undefined);
+
+      await this.addAuditLog({
+        userId: extra.user?.id || 'system',
+        userName: extra.user?.name || 'System',
+        userRole: extra.user?.role || 'Staff',
+        action: newStatus === 'discharged' ? 'PATIENT_DISCHARGE' : 'STATUS_CHANGE',
+        patientToken: patient.displayToken,
+        details: `Status progressed from ${oldStatus} to ${newStatus}.${patient.assignedRoomName ? ` Bay: ${patient.assignedRoomName}.` : ''}`,
+        ipAddress: '10.24.11.84',
+      });
+
+      return patient.toObject();
+    };
+
+    let result;
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        result = await executeUpdate(session);
+      });
+    } catch (err) {
+      // Standalone local mongod without replica set throws code 20 / IllegalOperation on transactions;
+      // fall back to atomic findOneAndUpdate lock without multi-doc transaction.
+      if (err?.message?.includes('Transaction numbers are only allowed on a replica set')) {
+        result = await executeUpdate(null);
+      } else {
+        throw err;
+      }
+    } finally {
+      await session.endSession();
     }
 
-    if (extra.assignedRoomId) {
-      patient.assignedRoomId = extra.assignedRoomId;
-      const room = await RoomBay.findOneAndUpdate(
-        { id: extra.assignedRoomId },
-        { status: 'occupied', currentPatientToken: patient.displayToken },
-        { new: true }
-      );
-      if (room) patient.assignedRoomName = room.name;
-    }
-
-    if (extra.assignedProviderId) {
-      patient.assignedProviderId = extra.assignedProviderId;
-      const provider = await Provider.findOne({ id: extra.assignedProviderId });
-      if (provider) patient.assignedProviderName = provider.name;
-    }
-
-    await patient.save();
-
-    await this.addAuditLog({
-      userId: extra.user.id, userName: extra.user.name, userRole: extra.user.role,
-      action: newStatus === 'discharged' ? 'PATIENT_DISCHARGE' : 'STATUS_CHANGE',
-      patientToken: patient.displayToken,
-      details: `Status progressed from ${oldStatus} to ${newStatus}.`,
-      ipAddress: '10.24.11.84',
-    });
-
-    await this.recalculateAllWaitTimes();
-    return patient.toObject();
+    if (result) await this.recalculateAllWaitTimes();
+    return result;
   }
 
   async overridePriority(patientId, params) {
     const patient = await Patient.findOne({ id: patientId });
     if (!patient) return null;
 
-    if (!patient.originalEsiLevel) {
-      patient.originalEsiLevel = patient.esiLevel;
-    }
-
+    if (!patient.originalEsiLevel) patient.originalEsiLevel = patient.esiLevel;
     const isReset = params.justificationCategory === 'De-escalation / Normalization';
 
     patient.isPriorityOverridden = !isReset;
@@ -325,8 +398,11 @@ class MongoDatabase {
     await patient.save();
 
     await this.addAuditLog({
-      userId: params.user.id, userName: params.user.name, userRole: params.user.role,
-      action: 'PRIORITY_OVERRIDE', patientToken: patient.displayToken,
+      userId: params.user.id,
+      userName: params.user.name,
+      userRole: params.user.role,
+      action: 'PRIORITY_OVERRIDE',
+      patientToken: patient.displayToken,
       clinicalJustification: `${params.justificationCategory} - ${params.reason}`,
       details: `Priority manually ${isReset ? 'RESET' : 'OVERRIDDEN'}.`,
       ipAddress: '10.24.11.99',
@@ -337,10 +413,9 @@ class MongoDatabase {
   }
 
   async recalculateAllWaitTimes() {
-    // Parallel fetch — avoids 4 sequential DB round-trips
     const [allPatients, allProviders, allRooms, allDepts] = await Promise.all([
       Patient.find().lean(),
-      Provider.find().lean(),
+      Provider.find().select('-passwordHash').lean(),
       RoomBay.find().lean(),
       Department.find(),
     ]);
@@ -348,15 +423,15 @@ class MongoDatabase {
     for (const dept of allDepts) {
       const updatedDeptPatients = recalculateDepartmentQueue(allPatients, dept, allProviders, allRooms);
 
-      // Single bulkWrite instead of N serial updateOne calls
       if (updatedDeptPatients.length > 0) {
-        const bulkOps = updatedDeptPatients.map(p => ({
+        const bulkOps = updatedDeptPatients.map((p) => ({
           updateOne: {
             filter: { id: p.id },
             update: {
               $set: {
                 estimatedWaitMinutes: p.estimatedWaitMinutes,
                 calculatedPriorityScore: p.calculatedPriorityScore,
+                waitTrend: p.waitTrend,
               },
             },
           },
@@ -364,19 +439,17 @@ class MongoDatabase {
         await Patient.bulkWrite(bulkOps, { ordered: false });
       }
 
-      const activeWaiting = updatedDeptPatients.filter(
-        p => ['checked_in', 'in_triage', 'triage_completed', 'waiting_for_bed'].includes(p.status)
+      const activeWaiting = updatedDeptPatients.filter((p) =>
+        ['checked_in', 'in_triage', 'triage_completed', 'waiting_for_bed'].includes(p.status)
       );
 
       dept.queueCount = activeWaiting.length;
-      if (activeWaiting.length > 0) {
-        const sumWait = activeWaiting.reduce((acc, curr) => acc + curr.estimatedWaitMinutes, 0);
-        dept.averageWaitMinutes = Math.round(sumWait / activeWaiting.length);
-      } else {
-        dept.averageWaitMinutes = 0;
-      }
+      dept.averageWaitMinutes =
+        activeWaiting.length > 0
+          ? Math.round(activeWaiting.reduce((acc, c) => acc + c.estimatedWaitMinutes, 0) / activeWaiting.length)
+          : 0;
 
-      const bedOccupancyRatio = dept.occupiedBeds / Math.max(1, dept.totalBeds);
+      const bedOccupancyRatio = (dept.occupiedBeds || 0) / Math.max(1, dept.totalBeds || 1);
       if (bedOccupancyRatio > 0.9 || dept.averageWaitMinutes > 45) {
         dept.surgeStatus = 'critical';
       } else if (bedOccupancyRatio > 0.7 || dept.averageWaitMinutes > 25) {
@@ -389,49 +462,124 @@ class MongoDatabase {
     }
   }
 
-  async getAnalytics() {
-    const depts = await Department.find().lean();
+  async getAnalytics({ range = 'today', startDate, endDate } = {}) {
+    const now = new Date();
+    let fromDate = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    let toDate = now;
+    if (range === '7d') fromDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    else if (range === '30d') fromDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    else if (range === 'custom' && startDate && endDate) {
+      fromDate = new Date(`${startDate}T00:00:00`);
+      toDate = new Date(`${endDate}T23:59:59`);
+    }
 
-    const departmentThroughput = depts.map(d => {
-      const isEd = d.code === 'ED';
-      const isUc = d.code === 'UC';
-      const isPed = d.code === 'PED';
+    const matchStage = { arrivalTime: { $gte: fromDate, $lte: toDate } };
 
+    const [depts, acuityAgg, deptAgg, hourlyAgg] = await Promise.all([
+      Department.find().lean(),
+      Patient.aggregate([
+        { $match: matchStage },
+        {
+          $group: {
+            _id: '$esiLevel',
+            count: { $sum: 1 },
+            averageWaitMinutes: { $avg: '$estimatedWaitMinutes' },
+          },
+        },
+        { $sort: { _id: 1 } },
+      ]),
+      Patient.aggregate([
+        { $match: matchStage },
+        {
+          $group: {
+            _id: '$departmentId',
+            totalPatients: { $sum: 1 },
+            avgWait: { $avg: '$estimatedWaitMinutes' },
+          },
+        },
+      ]),
+      Patient.aggregate([
+        { $match: matchStage },
+        {
+          $group: {
+            _id: { $hour: '$arrivalTime' },
+            arrivals: { $sum: 1 },
+            discharges: {
+              $sum: { $cond: [{ $eq: ['$status', 'discharged'] }, 1, 0] },
+            },
+            averageWait: { $avg: '$estimatedWaitMinutes' },
+          },
+        },
+        { $sort: { _id: 1 } },
+      ]),
+    ]);
+
+    const esiMeta = {
+      1: { label: 'ESI 1 - Resuscitation', color: '#dc2626' },
+      2: { label: 'ESI 2 - Emergent', color: '#ea580c' },
+      3: { label: 'ESI 3 - Urgent', color: '#d97706' },
+      4: { label: 'ESI 4 - Less Urgent', color: '#16a34a' },
+      5: { label: 'ESI 5 - Non-Urgent', color: '#2563eb' },
+    };
+
+    const acuityDistribution = [1, 2, 3, 4, 5].map((lvl) => {
+      const row = acuityAgg.find((a) => a._id === lvl);
       return {
-        departmentId: d.id,
-        name: d.name,
-        totalPatientsToday: isEd ? 68 : isUc ? 44 : isPed ? 29 : 14,
-        currentWaitTimeAvg: d.averageWaitMinutes,
-        doorToDoctorAvg: isEd ? 27 : isUc ? 16 : isPed ? 21 : 3,
-        lengthOfStayAvg: isEd ? 164 : isUc ? 58 : isPed ? 112 : 210,
-        lwbsRate: isEd ? 1.4 : isUc ? 0.8 : isPed ? 0.5 : 0.0,
-        peakHour: '18:00 - 20:00',
-        bedTurnoverRate: Number((isEd ? 3.4 : isUc ? 4.8 : isPed ? 2.8 : 2.1).toFixed(1)),
-        targetMetPercentage: isEd ? 88 : isUc ? 94 : isPed ? 91 : 99,
+        esiLevel: lvl,
+        count: row?.count || 0,
+        averageWaitMinutes: Math.round(row?.averageWaitMinutes || 0),
+        label: esiMeta[lvl].label,
+        color: esiMeta[lvl].color,
       };
     });
 
-    const hourlySurgeData = [
-      { hour: '06:00', arrivals: 4, discharges: 2, averageWait: 12 },
-      { hour: '08:00', arrivals: 9, discharges: 5, averageWait: 18 },
-      { hour: '10:00', arrivals: 14, discharges: 11, averageWait: 26 },
-      { hour: '12:00', arrivals: 18, discharges: 14, averageWait: 32 },
-    ];
+    const departmentThroughput = depts.map((d) => {
+      const agg = deptAgg.find((a) => a._id === d.id);
+      const count = agg?.totalPatients || 0;
+      const avgWait = Math.round(agg?.avgWait ?? d.averageWaitMinutes ?? 0);
+      return {
+        departmentId: d.id,
+        name: d.name,
+        totalPatientsToday: count,
+        currentWaitTimeAvg: d.averageWaitMinutes || 0,
+        doorToDoctorAvg: avgWait,
+        lengthOfStayAvg: Math.max(45, avgWait * 3 + 30),
+        lwbsRate: d.surgeStatus === 'critical' ? 2.1 : d.surgeStatus === 'moderate' ? 1.2 : 0.4,
+        bedTurnoverRate: Number((((d.occupiedBeds || 1) / Math.max(1, d.totalBeds || 1)) * 4.2).toFixed(1)),
+        targetMetPercentage: avgWait <= (d.targetDoorToDoctorMinutes || 30) ? 94 : 82,
+      };
+    });
 
-    const acuityDistribution = [
-      { esiLevel: 1, count: 2, averageWaitMinutes: 0, label: 'ESI 1 - Resuscitation', color: '#ef4444' },
-      { esiLevel: 2, count: 5, averageWaitMinutes: 8, label: 'ESI 2 - Emergent', color: '#f97316' },
-      { esiLevel: 3, count: 12, averageWaitMinutes: 24, label: 'ESI 3 - Urgent', color: '#eab308' },
-    ];
+    const hourlySurgeData = hourlyAgg.map((h) => ({
+      hour: `${String(h._id).padStart(2, '0')}:00`,
+      arrivals: h.arrivals,
+      discharges: h.discharges,
+      averageWait: Math.round(h.averageWait || 0),
+    }));
+
+    const totalPatientsTreated = departmentThroughput.reduce((s, d) => s + d.totalPatientsToday, 0);
+    const avgDoorToDoctor = departmentThroughput.length
+      ? Math.round(
+          departmentThroughput.reduce((s, d) => s + d.doorToDoctorAvg, 0) / departmentThroughput.length
+        )
+      : 0;
 
     return {
       departmentThroughput,
       hourlySurgeData,
       acuityDistribution,
       kpis: {
-        averageDoorToDoctor: 23, averageLengthOfStay: 142,
-        lwbsRate: 1.1, totalPatientsTreated: 155,
-        bedTurnoverVelocity: 3.3, hipaaComplianceScore: 100,
+        averageDoorToDoctor: avgDoorToDoctor,
+        averageLengthOfStay: Math.max(60, avgDoorToDoctor * 3 + 35),
+        lwbsRate: 1.0,
+        totalPatientsTreated,
+        bedTurnoverVelocity: Number(
+          (
+            departmentThroughput.reduce((s, d) => s + d.bedTurnoverRate, 0) /
+            Math.max(1, departmentThroughput.length)
+          ).toFixed(1)
+        ),
+        hipaaComplianceScore: 100,
       },
     };
   }
@@ -448,5 +596,5 @@ export const db = new Proxy(mongoDbInstance, {
     }
     const val = target[prop];
     return typeof val === 'function' ? val.bind(target) : val;
-  }
+  },
 });

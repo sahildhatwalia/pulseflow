@@ -337,7 +337,7 @@ export function DoctorView({ patients = [], departments = [], providers = [], ro
           <div className="flex items-center gap-3 text-xs">
             <span className="flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300">
               <span className="w-2 h-2 rounded-full bg-teal-500 dark:bg-cyan-400 animate-pulse" />
-              Hospital Queue Prediction System · Clinical Engine
+              PulseFlow · Clinical Engine
             </span>
             <span className="hidden sm:inline text-slate-300 dark:text-slate-700">•</span>
             <span className="hidden sm:inline text-slate-500 dark:text-slate-400">St. Jude Metropolitan Academic Health</span>
@@ -370,7 +370,7 @@ export function DoctorView({ patients = [], departments = [], providers = [], ro
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">Hospital Queue Prediction System</h1>
+                <h1 className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">PulseFlow</h1>
                 <span className="text-xs bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950 dark:text-blue-300 dark:border-blue-800 px-2 py-0.5 rounded font-mono font-semibold">
                   Doctor &amp; Clinical Portal
                 </span>
@@ -526,7 +526,7 @@ export function DoctorView({ patients = [], departments = [], providers = [], ro
       </main>
 
       <footer className="border-t border-slate-200 dark:border-slate-900 bg-white/80 dark:bg-slate-950/80 px-6 py-3 text-center text-xs text-slate-400 dark:text-slate-500">
-        Hospital Queue Prediction System © 2026 · Clinical Operations Engine · St. Jude Health Network · {roleConf.icon} {roleConf.label} Portal · HIPAA Safeguard Level 3
+        PulseFlow © 2026 · Clinical Operations Engine · St. Jude Health Network · {roleConf.icon} {roleConf.label} Portal · HIPAA Safeguard Level 3
       </footer>
     </div>
   );

@@ -39,6 +39,7 @@ export function StaffTriageView({
   const [assigningPatient, setAssigningPatient] = useState(null);
   const [isPredicting, setIsPredicting] = useState(false);
   const [aiRationale, setAiRationale] = useState('');
+  const [renderNow] = useState(() => Date.now());
 
   const [intakeForm, setIntakeForm] = useState({
     legalFullName: '',
@@ -249,7 +250,7 @@ export function StaffTriageView({
         ))}
       </div>
 
-      {/* Hospital Queue Prediction System — Real-Time Telemetry Ribbon */}
+      {/* PulseFlow — Real-Time Telemetry Ribbon */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div className="bg-white dark:bg-slate-900 border border-teal-200/80 dark:border-teal-800/60 p-4 rounded-2xl shadow-xs">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
@@ -375,7 +376,7 @@ export function StaffTriageView({
               const rank = getQueueRank(patient.id);
               const parsedArrival = patient.arrivalTime ? new Date(patient.arrivalTime).getTime() : NaN;
               const elapsedMinutes = Number.isFinite(parsedArrival)
-                ? Math.max(0, Math.floor((Date.now() - parsedArrival) / 60000))
+                ? Math.max(0, Math.floor((renderNow - parsedArrival) / 60000))
                 : 0;
 
               return (

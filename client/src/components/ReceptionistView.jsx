@@ -43,6 +43,7 @@ export function ReceptionistView({
   const [activeSection, setActiveSection] = useState('board');
   const [selectedDeptId, setSelectedDeptId] = useState(null);
   const [theme, setTheme] = useState(() => localStorage.getItem('pulseflow-theme') || 'light');
+  const [renderNow] = useState(() => Date.now());
 
   // Check-in form
   const [form, setForm] = useState({
@@ -70,18 +71,11 @@ export function ReceptionistView({
     localStorage.setItem('pulseflow-theme', theme);
   }, [theme]);
 
-  // Set default dept
-  React.useEffect(() => {
-    if (!selectedDeptId && departments.length > 0) {
-      setSelectedDeptId(departments[0].id);
-      setForm(f => ({ ...f, departmentId: departments[0].id }));
-    }
-  }, [departments]);
-
-  const currentDept = departments.find(d => d.id === selectedDeptId) || departments[0];
+  const activeDeptId = selectedDeptId || departments[0]?.id || null;
+  const currentDept = departments.find(d => d.id === activeDeptId) || departments[0];
 
   const deptPatients = patients.filter(
-    p => p.departmentId === selectedDeptId && p.status !== 'discharged'
+    p => p.departmentId === activeDeptId && p.status !== 'discharged'
   );
   const currentlyBeingSeen = deptPatients.filter(p => p.status === 'in_treatment' || p.assignedRoomName);
   const inWaiting = deptPatients.filter(p =>
@@ -146,7 +140,7 @@ export function ReceptionistView({
           <div className="flex items-center gap-3 text-xs">
             <span className="flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300">
               <span className="w-2 h-2 rounded-full bg-teal-500 animate-pulse" />
-              Hospital Queue Prediction System · Admissions Desk
+              PulseFlow · Admissions Desk
             </span>
             <span className="hidden sm:inline text-slate-400 dark:text-slate-600">•</span>
             <span className="hidden sm:inline text-slate-500 dark:text-slate-400">St. Jude Metropolitan Academic Health</span>
@@ -178,7 +172,7 @@ export function ReceptionistView({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">Hospital Queue Prediction System</h1>
+                <h1 className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">PulseFlow</h1>
                 <span className="text-xs bg-teal-50 text-teal-700 border border-teal-200 dark:bg-teal-950 dark:text-teal-300 dark:border-teal-800 px-2 py-0.5 rounded font-mono font-semibold">Admissions &amp; Intake</span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">Emergency patient queue intake, wait time telemetry &amp; desk registry</p>
@@ -321,7 +315,7 @@ export function ReceptionistView({
                     const isNext = idx === 0;
                     const arrivalTs = new Date(p.arrivalTime || p.checkInTime).getTime();
                     const elapsedWait = Number.isFinite(arrivalTs)
-                      ? Math.max(0, Math.round((Date.now() - arrivalTs) / 60000))
+                      ? Math.max(0, Math.round((renderNow - arrivalTs) / 60000))
                       : 0;
                     return (
                       <div key={p.id} className={`grid grid-cols-12 px-4 sm:px-5 py-3.5 items-center transition-colors min-w-[500px] ${

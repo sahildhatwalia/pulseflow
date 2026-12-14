@@ -1,75 +1,82 @@
 /**
  * PulseFlow Real-Time Wait Time & Clinical Triage Prediction Engine
- * Implements Emergency Severity Index (ESI) standard, provider velocity factors,
- * bed saturation multipliers, and manual clinical override prioritization.
+ * Implements Emergency Severity Index (ESI 1-5), provider velocity factors,
+ * bed saturation multipliers, senior priority fairness, and manual overrides.
  */
 
-/**
- * Calculates priority score (1-100) based on ESI level, waiting time, vitals risk, and overrides
- */
 export function calculatePriorityScore(patient, elapsedMinutes) {
   if (patient.isPriorityOverridden) {
     return patient.calculatedPriorityScore;
   }
 
-  let baseScore = 0;
-  switch (patient.esiLevel) {
+  let baseScore;
+  switch (Number(patient.esiLevel)) {
     case 1:
-      baseScore = 99; // Resuscitation (Immediate)
+      baseScore = 99;
       break;
     case 2:
-      baseScore = 85; // Emergent (<15m target)
+      baseScore = 85;
       break;
     case 3:
-      baseScore = 65; // Urgent (Multiple resources needed)
+      baseScore = 65;
       break;
     case 4:
-      baseScore = 45; // Less urgent (1 resource needed)
+      baseScore = 45;
       break;
     case 5:
-      baseScore = 25; // Non-urgent
+      baseScore = 25;
       break;
     default:
       baseScore = 30;
   }
 
-  // Starvation prevention: +0.3 points every 10 min waited (capped at +15 points)
-  const waitBoost = Math.min(15, Math.floor(elapsedMinutes / 10) * 0.3);
+  // Starvation prevention: +0.3 points every 10 min waited (capped at +15)
+  const safeElapsed = Math.max(0, Number(elapsedMinutes) || 0);
+  const waitBoost = Math.min(15, Math.floor(safeElapsed / 10) * 0.3);
 
   // Vital sign instability boost
   let vitalsRiskBoost = 0;
   if (patient.vitals) {
     const { oxygenSaturation, heartRate, bloodPressureSystolic, painScore } = patient.vitals;
-    if (oxygenSaturation < 92) vitalsRiskBoost += 8;
-    if (heartRate > 120 || heartRate < 50) vitalsRiskBoost += 5;
-    if (bloodPressureSystolic > 180 || bloodPressureSystolic < 90) vitalsRiskBoost += 6;
-    if (painScore >= 8) vitalsRiskBoost += 3;
+    if (oxygenSaturation !== undefined && oxygenSaturation < 92) vitalsRiskBoost += 8;
+    if (heartRate !== undefined && (heartRate > 120 || heartRate < 50)) vitalsRiskBoost += 5;
+    if (bloodPressureSystolic !== undefined && (bloodPressureSystolic > 180 || bloodPressureSystolic < 90)) {
+      vitalsRiskBoost += 6;
+    }
+    if (painScore !== undefined && painScore >= 8) vitalsRiskBoost += 3;
   }
 
-  return Math.min(100, Math.round(baseScore + waitBoost + vitalsRiskBoost));
+  // Indian hospital Senior Citizen (60+) equity credit within same acuity tier
+  const seniorBoost = patient.isSeniorCitizen || Number(patient.age) >= 60 ? 3 : 0;
+
+  return Math.min(100, Math.round(baseScore + waitBoost + vitalsRiskBoost + seniorBoost));
 }
 
-/**
- * Predicts the estimated wait time in minutes for a patient
- */
-export function predictWaitTimeForPatient(patient, queueAhead, department, activeProviders, roomBays) {
-  if (patient.status === 'in_treatment' || patient.status === 'ready_for_discharge' || patient.status === 'discharged') {
+export function predictWaitTimeForPatient(patient, queueAhead, department, activeProviders = []) {
+  if (
+    patient.status === 'in_treatment' ||
+    patient.status === 'ready_for_discharge' ||
+    patient.status === 'discharged'
+  ) {
     return { estimatedWaitMinutes: 0, trend: 'stable' };
   }
 
-  if (patient.esiLevel === 1) {
+  if (Number(patient.esiLevel) === 1) {
     return { estimatedWaitMinutes: 0, trend: 'stable' };
   }
 
-  // Active physician capacity
-  const onDutyDocs = Math.max(1, activeProviders.filter(p => p.status === 'on_duty' && p.role.includes('Physician')).length);
+  // Count on-duty physicians/clinical providers accurately
+  const providerDocs = activeProviders.filter(
+    (p) =>
+      p.status === 'on_duty' &&
+      (p.role?.includes('Provider') || p.role?.includes('Physician') || p.role?.includes('Doctor'))
+  ).length;
+  const onDutyDocs = Math.max(1, providerDocs || Number(department?.activePhysicians) || 1);
 
-  // Bed availability factor
-  const totalBeds = Math.max(1, department.totalBeds);
-  const occupiedBeds = department.occupiedBeds;
+  const totalBeds = Math.max(1, Number(department?.totalBeds) || 10);
+  const occupiedBeds = Math.max(0, Number(department?.occupiedBeds) || 0);
   const bedUtilization = Math.min(1.5, occupiedBeds / totalBeds);
 
-  // Average time a doctor spends with a patient depending on acuity
   const serviceMinutesPerAcuity = {
     1: 45,
     2: 30,
@@ -78,17 +85,16 @@ export function predictWaitTimeForPatient(patient, queueAhead, department, activ
     5: 8,
   };
 
-  // Higher or equal priority waiting ahead
-  const higherPriorityAhead = queueAhead.filter(
-    other => 
+  const higherPriorityAhead = (queueAhead || []).filter(
+    (other) =>
       other.id !== patient.id &&
       ['checked_in', 'in_triage', 'triage_completed', 'waiting_for_bed'].includes(other.status) &&
-      other.calculatedPriorityScore >= patient.calculatedPriorityScore
+      (other.calculatedPriorityScore || 0) >= (patient.calculatedPriorityScore || 0)
   );
 
   let workLoadMinutesAhead = 0;
   for (const item of higherPriorityAhead) {
-    workLoadMinutesAhead += (serviceMinutesPerAcuity[item.esiLevel] || 15);
+    workLoadMinutesAhead += serviceMinutesPerAcuity[item.esiLevel] || 15;
   }
 
   const effectiveProcessingRate = onDutyDocs * 0.85;
@@ -106,9 +112,10 @@ export function predictWaitTimeForPatient(patient, queueAhead, department, activ
     5: 35,
   };
 
-  estimatedWait = Math.max(minimumWaitByEsi[patient.esiLevel], estimatedWait);
+  const floorWait = minimumWaitByEsi[patient.esiLevel] ?? 15;
+  estimatedWait = Math.max(floorWait, estimatedWait);
 
-  if (patient.isPriorityOverridden && patient.calculatedPriorityScore >= 95) {
+  if (patient.isPriorityOverridden && (patient.calculatedPriorityScore || 0) >= 95) {
     estimatedWait = Math.min(5, estimatedWait);
   }
 
@@ -122,17 +129,17 @@ export function predictWaitTimeForPatient(patient, queueAhead, department, activ
   return { estimatedWaitMinutes: estimatedWait, trend };
 }
 
-/**
- * Re-evaluates wait times and priority scores for all patients in a department
- */
-export function recalculateDepartmentQueue(patients, department, providers, roomBays) {
+export function recalculateDepartmentQueue(patients, department, providers = [], _roomBays = []) {
   const now = Date.now();
-  const deptPatients = patients.filter(p => p.departmentId === department.id && p.status !== 'discharged');
+  const deptPatients = patients.filter(
+    (p) => p.departmentId === department.id && p.status !== 'discharged'
+  );
 
-  // Step 1: Update priority scores
-  const scoredPatients = deptPatients.map(patient => {
+  const scoredPatients = deptPatients.map((patient) => {
     const arrivalMs = new Date(patient.arrivalTime).getTime();
-    const elapsedMinutes = Math.max(0, Math.floor((now - arrivalMs) / 60000));
+    const elapsedMinutes = Number.isFinite(arrivalMs)
+      ? Math.max(0, Math.floor((now - arrivalMs) / 60000))
+      : 0;
     const newScore = calculatePriorityScore(patient, elapsedMinutes);
     return {
       ...patient,
@@ -140,17 +147,14 @@ export function recalculateDepartmentQueue(patients, department, providers, room
     };
   });
 
-  // Step 2: Sort by priority score (descending), then arrival time (ascending)
   const sorted = [...scoredPatients].sort((a, b) => {
     if (b.calculatedPriorityScore !== a.calculatedPriorityScore) {
       return b.calculatedPriorityScore - a.calculatedPriorityScore;
     }
-    return new Date(a.arrivalTime).getTime() - new Date(b.arrivalTime).getTime();
+    return new Date(a.arrivalTime || 0).getTime() - new Date(b.arrivalTime || 0).getTime();
   });
 
-  // Step 3: Compute wait times
-  const activeDeptProviders = providers.filter(p => p.departmentId === department.id);
-  const activeDeptRooms = roomBays.filter(r => r.departmentId === department.id);
+  const activeDeptProviders = providers.filter((p) => p.departmentId === department.id);
 
   const updatedPatients = [];
   for (let i = 0; i < sorted.length; i++) {
@@ -160,8 +164,7 @@ export function recalculateDepartmentQueue(patients, department, providers, room
       current,
       ahead,
       department,
-      activeDeptProviders,
-      activeDeptRooms
+      activeDeptProviders
     );
 
     updatedPatients.push({

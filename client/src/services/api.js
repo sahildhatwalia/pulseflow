@@ -1,14 +1,17 @@
 const getAuthHeader = () => {
   const token = localStorage.getItem('pulseflow_token');
-  return token ? { 'Authorization': `Bearer ${token}` } : {};
+  return token ? { Authorization: `Bearer ${token}` } : {};
 };
 
 const handleResponse = async (res) => {
   if (res.status === 401) {
     localStorage.removeItem('pulseflow_token');
     localStorage.removeItem('pulseflow_user');
-    window.location.href = '/login';
-    throw new Error('Session expired. Please log in again.');
+    if (window.location.pathname !== '/login') {
+      const next = encodeURIComponent(window.location.pathname + window.location.search);
+      window.location.href = `/login?next=${next}`;
+    }
+    throw new Error('Session expired. Please sign in again.');
   }
 
   const json = await res.json();
@@ -69,6 +72,23 @@ export async function overridePatientPriority(patientId, payload) {
   return handleResponse(res);
 }
 
+export async function revealPatientPhi(patientId) {
+  const res = await fetch(`/api/patients/${encodeURIComponent(patientId)}/reveal-phi`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
+  });
+  return handleResponse(res);
+}
+
+export async function predictTriage(payload) {
+  const res = await fetch('/api/triage/predict', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse(res);
+}
+
 export async function fetchPatientByToken(token) {
   const res = await fetch(`/api/patient/${encodeURIComponent(token)}`, { headers: { ...getAuthHeader() } });
   return handleResponse(res);
@@ -84,8 +104,22 @@ export async function fetchRooms() {
   return handleResponse(res);
 }
 
-export async function fetchAnalytics() {
-  const res = await fetch('/api/analytics', { headers: { ...getAuthHeader() } });
+export async function updateRoomStatus(roomId, updates) {
+  const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
+    body: JSON.stringify(updates),
+  });
+  return handleResponse(res);
+}
+
+export async function fetchAnalytics(params = {}) {
+  const query = new URLSearchParams();
+  if (params.range) query.set('range', params.range);
+  if (params.startDate) query.set('startDate', params.startDate);
+  if (params.endDate) query.set('endDate', params.endDate);
+  const qs = query.toString();
+  const res = await fetch(`/api/analytics${qs ? `?${qs}` : ''}`, { headers: { ...getAuthHeader() } });
   return handleResponse(res);
 }
 
@@ -139,9 +173,6 @@ export function logoutUser() {
   localStorage.removeItem('pulseflow_user');
   window.location.href = '/login';
 }
-
-// ─── PUBLIC API (No Authentication Required) ────────────────────────────────
-// These endpoints allow patients to track tickets and view wait times without logging in.
 
 export async function publicTrackTicket(token) {
   const res = await fetch(`/api/public/track/${encodeURIComponent(token)}`);

@@ -18,7 +18,7 @@ const HOSPITAL_ROLES = [
   {
     id: 'admin',
     name: 'Jane Admin',
-    email: 'admin@mediqueue.com',
+    email: 'admin@pulseflow.health',
     role: 'Administrator',
     label: 'Administrator',
     sublabel: 'Full Command · Priority Overrides · Analytics · HIPAA',
@@ -29,7 +29,7 @@ const HOSPITAL_ROLES = [
   {
     id: 'supervisor',
     name: 'Dr. Sam Okonkwo',
-    email: 'supervisor@mediqueue.com',
+    email: 'supervisor@pulseflow.health',
     role: 'Clinical Supervisor',
     label: 'Clinical Supervisor',
     sublabel: 'Hospital Operations · Department & Surge Oversight',
@@ -40,7 +40,7 @@ const HOSPITAL_ROLES = [
   {
     id: 'doctor',
     name: 'Dr. Aisha Kapoor',
-    email: 'doctor@mediqueue.com',
+    email: 'doctor@pulseflow.health',
     role: 'Clinical Provider',
     label: 'Emergency Physician (MD)',
     sublabel: 'Bedside EHR · Exam Bay Assignments · Clinical Discharge',
@@ -51,7 +51,7 @@ const HOSPITAL_ROLES = [
   {
     id: 'nurse',
     name: 'Marcus Chen, RN',
-    email: 'nurse@mediqueue.com',
+    email: 'nurse@pulseflow.health',
     role: 'Charge Nurse',
     label: 'Charge Nurse (RN)',
     sublabel: 'Triage Acuity Sorting · Vital Telemetry · Bed Placement',
@@ -62,7 +62,7 @@ const HOSPITAL_ROLES = [
   {
     id: 'reception',
     name: 'Priya Sharma',
-    email: 'reception@mediqueue.com',
+    email: 'reception@pulseflow.health',
     role: 'Hospital Operations',
     label: 'Admissions & Reception',
     sublabel: 'Patient Intake · Live Queue Board · Wait Times Registry',
@@ -73,7 +73,7 @@ const HOSPITAL_ROLES = [
   {
     id: 'patient',
     name: 'Demo Patient',
-    email: 'patient@mediqueue.com',
+    email: 'patient@pulseflow.health',
     role: 'Patient',
     label: 'Patient Portal',
     sublabel: 'Personal Care Pathway · Wait Time Tracker · Self Check-In',
@@ -112,14 +112,13 @@ export function HospitalRoleSwitcher() {
   const handleSelectRole = async (targetRole) => {
     setIsSwitching(true);
     try {
-      await loginUser(targetRole.email, 'password123');
+      await loginUser(targetRole.email, 'Password@123');
       setIsOpen(false);
-      window.location.href = '/';
+      window.location.assign('/');
     } catch (err) {
       console.error('Role switch failed:', err);
-      // Fallback update in case of local cache
       localStorage.setItem('pulseflow_user', JSON.stringify(targetRole));
-      window.location.href = '/';
+      window.location.assign('/');
     } finally {
       setIsSwitching(false);
     }

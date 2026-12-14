@@ -1,135 +1,217 @@
+import './config/env.js';
 import express from 'express';
 import http from 'http';
-import { Server as SocketIOServer } from 'socket.io';
 import path from 'path';
+import helmet from 'helmet';
+import cors from 'cors';
+import { rateLimit } from 'express-rate-limit';
+import { Server as SocketIOServer } from 'socket.io';
 import { fileURLToPath } from 'url';
+import { config } from './config/env.js';
 import { db } from './db-mongo.js';
-import { sanitizePatientForPublic } from './hipaa.js';
-import { authMiddleware, roleMiddleware, generateToken } from './auth.js';
+import { sanitizePatientForPublic, sanitizePatientForStaff } from './hipaa.js';
+import { authMiddleware, roleMiddleware, generateToken, verifyTokenString } from './auth.js';
 import { predictTriageLevel } from './ai.js';
-import dotenv from 'dotenv';
-
-dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+import {
+  loginSchema,
+  registerSchema,
+  checkinSchema,
+  statusUpdateSchema,
+  overridePrioritySchema,
+  triagePredictSchema,
+  departmentUpdateSchema,
+  roomUpdateSchema,
+  simulateSchema,
+  validateBody,
+} from './validation/schemas.js';
+import { AppError, notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+const STAFF_ROLES = [
+  'Administrator',
+  'Clinical Supervisor',
+  'Charge Nurse',
+  'Clinical Provider',
+  'Hospital Operations',
+];
+const CLINICAL_ROLES = ['Administrator', 'Clinical Supervisor', 'Charge Nurse', 'Clinical Provider'];
+const OVERRIDE_ROLES = ['Administrator', 'Clinical Supervisor', 'Charge Nurse'];
+const ADMIN_ROLES = ['Administrator', 'Clinical Supervisor'];
+
 const app = express();
 const server = http.createServer(app);
 
-// Initialize Socket.io
+const corsOrigin = config.corsOrigin === '*' ? true : config.corsOrigin;
+
+app.use(helmet({ contentSecurityPolicy: false }));
+app.use(cors({ origin: corsOrigin, credentials: true }));
+app.use(express.json({ limit: '1mb' }));
+
+// Rate Limiters
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 600,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, error: 'Too many API requests, please slow down.', code: 'RATE_LIMITED' },
+});
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 40,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, error: 'Too many authentication attempts. Try again later.', code: 'AUTH_RATE_LIMITED' },
+});
+
+const aiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 45,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, error: 'AI triage request limit reached. Use manual ESI assessment.', code: 'AI_RATE_LIMITED' },
+});
+
+app.use('/api', apiLimiter);
+
+// Socket.io with JWT Authentication & Facility Rooms
 const io = new SocketIOServer(server, {
   cors: {
-    origin: '*',
+    origin: corsOrigin,
     methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+    credentials: true,
   },
   pingTimeout: 30000,
   pingInterval: 10000,
 });
 
-app.use(express.json());
+io.use((socket, next) => {
+  try {
+    const rawToken =
+      socket.handshake.auth?.token ||
+      socket.handshake.headers?.authorization?.replace(/^Bearer\s+/i, '');
+    if (!rawToken) {
+      return next(new Error('Unauthorized: Missing socket JWT token'));
+    }
+    const user = verifyTokenString(rawToken);
+    socket.user = user;
+    next();
+  } catch (_err) {
+    next(new Error('Unauthorized: Invalid or expired socket JWT token'));
+  }
+});
 
-// Socket.io Real-Time Event Hub
 io.on('connection', async (socket) => {
   try {
-    // Parallel fetch — avoids sequential await round-trips
-    const [departments, rawPatients] = await Promise.all([
+    const facilityRoom = `facility:${socket.user?.facility || 'indraprastha-delhi'}`;
+    socket.join(facilityRoom);
+
+    const [departments, rawPatients, rooms] = await Promise.all([
       db.getDepartments(),
       db.getAllPatients(),
+      db.getRooms(),
     ]);
+
+    const isPatient = (socket.user?.role || '').toLowerCase() === 'patient';
+    const safePatients = rawPatients.map((p) =>
+      isPatient ? sanitizePatientForPublic(p) : sanitizePatientForStaff(p)
+    );
 
     socket.emit('queue:sync', {
       departments,
-      patients: rawPatients,
+      patients: safePatients,
+      rooms,
       timestamp: new Date().toISOString(),
     });
 
-    socket.on('join:room', (roomName) => {
-      socket.join(roomName);
+    const onJoinRoom = (roomName) => {
+      if (typeof roomName === 'string' && roomName.length <= 64) {
+        socket.join(roomName);
+      }
+    };
+    socket.on('join:room', onJoinRoom);
+
+    socket.on('disconnect', () => {
+      socket.off('join:room', onJoinRoom);
     });
   } catch (err) {
-    console.error('Socket connection error:', err);
+    console.error('Socket connection error:', err.message);
   }
 });
 
-/**
- * Broadcast updated queue, wait times, and departments to all connected Socket.io clients
- */
-export async function broadcastQueueUpdate(eventPayload) {
+export async function broadcastQueueUpdate(eventPayload = {}) {
   try {
-    // Fetch all data in parallel — previously 3 sequential round-trips
-    const [departments, patients, auditLogs] = await Promise.all([
+    const facilityId = eventPayload.facilityId || 'indraprastha-delhi';
+    const facilityRoom = `facility:${facilityId}`;
+
+    const [departments, rawPatients, rooms] = await Promise.all([
       db.getDepartments(),
       db.getAllPatients(),
-      db.getAuditLogs(),
+      db.getRooms(),
     ]);
 
+    const staffPatients = rawPatients.map(sanitizePatientForStaff);
     const timestamp = new Date().toISOString();
 
-    // Single combined payload instead of 3 separate emits
-    io.emit('queue:sync', {
+    const payload = {
       departments,
-      patients,
-      auditLogs: auditLogs.slice(0, 50),
+      patients: staffPatients,
+      rooms,
       timestamp,
       event: eventPayload,
-    });
+    };
 
-    // Specific event emits for targeted listeners
-    if (eventPayload?.eventType === 'patient:called') {
-      io.emit('patient:called', eventPayload);
+    io.to(facilityRoom).emit('queue:sync', payload);
+    io.to(facilityRoom).emit('queue:updated', payload);
+
+    if (eventPayload.eventType === 'patient:created') {
+      io.to(facilityRoom).emit('patient:created', eventPayload);
     }
-    if (eventPayload?.eventType === 'priority:overridden') {
-      io.emit('priority:overridden', eventPayload);
+    if (eventPayload.eventType === 'patient:called') {
+      io.to(facilityRoom).emit('patient:called', eventPayload);
+    }
+    if (eventPayload.eventType === 'room:assigned') {
+      io.to(facilityRoom).emit('room:assigned', eventPayload);
+    }
+    if (eventPayload.eventType === 'override:applied' || eventPayload.eventType === 'priority:overridden') {
+      io.to(facilityRoom).emit('override:applied', eventPayload);
+      io.to(facilityRoom).emit('priority:overridden', eventPayload);
     }
   } catch (err) {
-    console.error('Broadcast error:', err);
+    console.error('Broadcast error:', err.message);
   }
 }
 
-// REST API Endpoints
+const asyncHandler = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
-// ─── PUBLIC ENDPOINTS (No Authentication Required) ────────────────────────────
-// These allow patients to track tickets and view wait times without logging in.
+// ─── PUBLIC ENDPOINTS (Zero PHI) ─────────────────────────────────────────────
 
-// Public: Track a patient ticket by display token (returns de-identified data only)
-app.get('/api/public/track/:token', async (req, res) => {
-  try {
-    const { token } = req.params;
-    const patient = await db.getPatientByToken(token.toUpperCase());
-
+app.get(
+  '/api/public/track/:token',
+  asyncHandler(async (req, res) => {
+    const patient = await db.getPatientByToken(req.params.token.toUpperCase());
     if (!patient) {
-      res.status(404).json({ success: false, error: 'No active record found for this ticket number. Please verify your ticket with the triage desk.' });
-      return;
+      throw new AppError(
+        'No active record found for this token number. Please verify with Reception Counter 1.',
+        404,
+        'TOKEN_NOT_FOUND'
+      );
     }
 
-    // Return only safe, de-identified data — no PHI, no vitals
-    const safeData = {
-      displayToken: patient.displayToken,
-      status: patient.status,
-      departmentId: patient.departmentId,
-      estimatedWaitMinutes: patient.estimatedWaitMinutes,
-      waitTrend: patient.waitTrend,
-      chiefComplaint: patient.chiefComplaint,
-      assignedRoomName: patient.assignedRoomName || null,
-      assignedProviderName: patient.assignedProviderName ? patient.assignedProviderName.split(' ')[0] + ' ...' : null,
-      arrivalTime: patient.arrivalTime,
-      esiLevel: patient.esiLevel,
-      calculatedPriorityScore: patient.calculatedPriorityScore,
-    };
+    res.json({
+      success: true,
+      data: sanitizePatientForPublic(patient),
+    });
+  })
+);
 
-    res.json({ success: true, data: safeData });
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
-
-// Public: Get department wait times (de-identified — no patient data)
-app.get('/api/public/wait-times', async (req, res) => {
-  try {
+app.get(
+  '/api/public/wait-times',
+  asyncHandler(async (_req, res) => {
     const departments = await db.getDepartments();
-    // Return only public-safe department info
-    const safeData = departments.map(d => ({
+    const safeData = departments.map((d) => ({
       id: d.id,
       name: d.name,
       code: d.code,
@@ -144,33 +226,83 @@ app.get('/api/public/wait-times', async (req, res) => {
       isDiverting: d.isDiverting,
     }));
     res.json({ success: true, data: safeData });
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
+  })
+);
 
-// ─── AUTHENTICATED ENDPOINTS ──────────────────────────────────────────────────
+// ─── AUTH ENDPOINTS ──────────────────────────────────────────────────────────
 
-// 1. Departments
-app.get('/api/departments', authMiddleware, async (req, res) => {
-  try {
+app.post(
+  '/api/auth/login',
+  authLimiter,
+  validateBody(loginSchema),
+  asyncHandler(async (req, res) => {
+    const { email, password } = req.validatedBody;
+    const user = await db.authenticateUser(email, password);
+    if (!user) {
+      throw new AppError('Invalid email or password.', 401, 'INVALID_CREDENTIALS');
+    }
+
+    await db.addAuditLog({
+      userId: user.id,
+      userName: user.name,
+      userRole: user.role,
+      action: 'USER_LOGIN',
+      details: `Authenticated session started for ${user.email}.`,
+      ipAddress: req.ip || '127.0.0.1',
+    });
+
+    const token = generateToken(user);
+    res.json({ success: true, data: { user, token } });
+  })
+);
+
+app.post(
+  '/api/auth/register',
+  authLimiter,
+  validateBody(registerSchema),
+  asyncHandler(async (req, res) => {
+    const newUser = await db.registerProvider(req.validatedBody);
+    const token = generateToken(newUser);
+    res.status(201).json({ success: true, data: { user: newUser, token } });
+  })
+);
+
+app.get(
+  '/api/auth/me',
+  authMiddleware,
+  asyncHandler(async (req, res) => {
+    res.json({ success: true, data: { user: req.user } });
+  })
+);
+
+app.post(
+  '/api/auth/refresh',
+  authMiddleware,
+  asyncHandler(async (req, res) => {
+    const token = generateToken(req.user);
+    res.json({ success: true, data: { user: req.user, token } });
+  })
+);
+
+// ─── CLINICAL & ADMIN ENDPOINTS (RBAC Protected) ─────────────────────────────
+
+app.get(
+  '/api/departments',
+  authMiddleware,
+  asyncHandler(async (_req, res) => {
     const data = await db.getDepartments();
     res.json({ success: true, data });
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
+  })
+);
 
-app.patch('/api/departments/:id', authMiddleware, roleMiddleware(['Administrator', 'Clinical Supervisor']), async (req, res) => {
-  try {
-    const { id } = req.params;
-    const user = req.user;
-    const updated = await db.updateDepartment(id, req.body.updates, user);
-
-    if (!updated) {
-      res.status(404).json({ success: false, error: 'Department not found' });
-      return;
-    }
+app.patch(
+  '/api/departments/:id',
+  authMiddleware,
+  roleMiddleware(ADMIN_ROLES),
+  validateBody(departmentUpdateSchema),
+  asyncHandler(async (req, res) => {
+    const updated = await db.updateDepartment(req.params.id, req.validatedBody.updates, req.user);
+    if (!updated) throw new AppError('Department not found', 404, 'DEPT_NOT_FOUND');
 
     broadcastQueueUpdate({
       eventType: 'department:updated',
@@ -178,301 +310,253 @@ app.patch('/api/departments/:id', authMiddleware, roleMiddleware(['Administrator
     });
 
     res.json({ success: true, data: updated });
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
+  })
+);
 
-// 2. Queue & Patients
-app.get('/api/queue', authMiddleware, async (req, res) => {
-  try {
-    const role = req.query.role || 'staff';
-    const departmentId = req.query.departmentId;
+app.get(
+  '/api/queue',
+  authMiddleware,
+  asyncHandler(async (req, res) => {
+    const isPatient = (req.user?.role || '').toLowerCase() === 'patient';
+    const isPublicReq = req.query.role === 'public' || isPatient;
     let patients = await db.getAllPatients();
 
-    if (departmentId) {
-      patients = patients.filter(p => p.departmentId === departmentId);
+    if (req.query.departmentId && req.query.departmentId !== 'all') {
+      patients = patients.filter((p) => p.departmentId === req.query.departmentId);
     }
 
-    if (role === 'public') {
-      const publicPatients = patients.map(sanitizePatientForPublic);
-      res.json({ success: true, data: publicPatients, isDeIdentified: true });
-      return;
-    }
-
-    res.json({ success: true, data: patients, isDeIdentified: false });
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
-
-// Patient Self-Lookup by Token
-app.get('/api/patient/:token', authMiddleware, async (req, res) => {
-  try {
-    const { token } = req.params;
-    const patient = await db.getPatientByToken(token);
-
-    if (!patient) {
-      res.status(404).json({ success: false, error: 'Patient ticket not found' });
-      return;
-    }
-
-    res.json({
-      success: true,
-      data: {
-        ...sanitizePatientForPublic(patient),
-        chiefComplaint: patient.chiefComplaint,
-        arrivalTime: patient.arrivalTime,
-        triageTime: patient.triageTime,
-        treatmentStartTime: patient.treatmentStartTime,
-        assignedRoomName: patient.assignedRoomName,
-        assignedProviderName: patient.assignedProviderName,
-      },
+    const dto = patients.map((p) => {
+      if (isPublicReq) {
+        const safe = sanitizePatientForPublic(p);
+        // Allow logged-in patient to recognize their own record by email match
+        if (isPatient && p.phi?.email?.toLowerCase() === req.user.email?.toLowerCase()) {
+          return { ...safe, isOwnVisit: true, chiefComplaint: p.chiefComplaint, phi: { email: p.phi.email } };
+        }
+        return safe;
+      }
+      return sanitizePatientForStaff(p);
     });
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
+
+    res.json({ success: true, data: dto, isDeIdentified: isPublicReq });
+  })
+);
+
+app.post(
+  '/api/patients/:id/reveal-phi',
+  authMiddleware,
+  roleMiddleware(STAFF_ROLES),
+  asyncHandler(async (req, res) => {
+    const phi = await db.revealPatientPhi(req.params.id, req.user, req.ip || '127.0.0.1');
+    if (!phi) throw new AppError('Patient not found', 404, 'PATIENT_NOT_FOUND');
+    res.json({ success: true, data: phi });
+  })
+);
+
+app.get(
+  '/api/patient/:token',
+  authMiddleware,
+  asyncHandler(async (req, res) => {
+    const patient = await db.getPatientByToken(req.params.token);
+    if (!patient) throw new AppError('Patient token not found', 404, 'TOKEN_NOT_FOUND');
+
+    const isPatient = (req.user?.role || '').toLowerCase() === 'patient';
+    const safe = isPatient ? sanitizePatientForPublic(patient) : sanitizePatientForStaff(patient);
+    res.json({ success: true, data: safe });
+  })
+);
+
+const handleTriagePredict = asyncHandler(async (req, res) => {
+  const { chiefComplaint, vitals, age, sex } = req.validatedBody;
+  const prediction = await predictTriageLevel(chiefComplaint, vitals, { age, sex });
+  res.json({ success: true, data: prediction });
 });
 
-app.post('/api/ai/predict-triage', authMiddleware, async (req, res) => {
-  try {
-    const { chiefComplaint, vitals } = req.body;
-    const prediction = await predictTriageLevel(chiefComplaint, vitals);
-    res.json({ success: true, data: prediction });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
-  }
-});
+app.post(
+  '/api/triage/predict',
+  authMiddleware,
+  roleMiddleware(CLINICAL_ROLES),
+  aiLimiter,
+  validateBody(triagePredictSchema),
+  handleTriagePredict
+);
 
-app.post('/api/queue/checkin', authMiddleware, async (req, res) => {
-  try {
-    const {
-      legalFullName, dateOfBirth, departmentId, chiefComplaint,
-      esiLevel, vitals, mrn, phoneNumber, emergencyContact,
-    } = req.body;
+app.post(
+  '/api/ai/predict-triage',
+  authMiddleware,
+  roleMiddleware(CLINICAL_ROLES),
+  aiLimiter,
+  validateBody(triagePredictSchema),
+  handleTriagePredict
+);
 
+app.post(
+  '/api/queue/checkin',
+  authMiddleware,
+  validateBody(checkinSchema),
+  asyncHandler(async (req, res) => {
     const patient = await db.checkInPatient({
-      legalFullName: legalFullName || 'Patient',
-      dateOfBirth: dateOfBirth || '1990-01-01',
-      departmentId: departmentId || 'dept-ed',
-      chiefComplaint: chiefComplaint || 'General acute consultation',
-      esiLevel: esiLevel ? Number(esiLevel) : 3,
-      vitals, mrn, phoneNumber, emergencyContact,
+      ...req.validatedBody,
       recordedBy: req.user,
     });
 
+    const staffDto = sanitizePatientForStaff(patient);
+
     broadcastQueueUpdate({
-      eventType: 'patient:checkin',
+      eventType: 'patient:created',
       patientToken: patient.displayToken,
+      patient: staffDto,
       message: `New check-in: ${patient.displayToken} in ${patient.departmentId}`,
     });
 
-    res.json({ success: true, data: patient });
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
+    res.status(201).json({ success: true, data: staffDto });
+  })
+);
 
-// Update Patient Status
-app.patch('/api/queue/:id/status', authMiddleware, async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { status, assignedRoomId, assignedProviderId, vitals, esiLevel } = req.body;
-
-    const updated = await db.updatePatientStatus(id, status, {
-      assignedRoomId, assignedProviderId, vitals, esiLevel,
+app.patch(
+  '/api/queue/:id/status',
+  authMiddleware,
+  roleMiddleware(STAFF_ROLES),
+  validateBody(statusUpdateSchema),
+  asyncHandler(async (req, res) => {
+    const { status, assignedRoomId, assignedProviderId, vitals, esiLevel } = req.validatedBody;
+    const updated = await db.updatePatientStatus(req.params.id, status, {
+      assignedRoomId,
+      assignedProviderId,
+      vitals,
+      esiLevel,
       user: req.user,
     });
 
-    if (!updated) {
-      res.status(404).json({ success: false, error: 'Patient not found' });
-      return;
-    }
+    if (!updated) throw new AppError('Patient not found', 404, 'PATIENT_NOT_FOUND');
 
-    const isCalling = status === 'in_treatment' || assignedRoomId;
+    const isCalling = status === 'in_treatment' || Boolean(assignedRoomId);
 
     broadcastQueueUpdate({
-      eventType: isCalling ? 'patient:called' : 'patient:status_change',
+      eventType: assignedRoomId ? 'room:assigned' : isCalling ? 'patient:called' : 'queue:updated',
       patientToken: updated.displayToken,
       roomName: updated.assignedRoomName,
-      message: isCalling 
-        ? `Patient ${updated.displayToken} called to ${updated.assignedRoomName || 'Exam Room'}`
-        : `Patient ${updated.displayToken} status updated to ${status}`,
+      message: isCalling
+        ? `Token ${updated.displayToken} called to ${updated.assignedRoomName || 'Exam Bay'}`
+        : `Token ${updated.displayToken} status updated to ${status}`,
     });
 
-    res.json({ success: true, data: updated });
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
-
-// Admin Manual Priority Override (CRITICAL REQUIREMENT)
-app.post('/api/queue/:id/override-priority', authMiddleware, roleMiddleware(['Administrator', 'Clinical Supervisor', 'Charge Nurse']), async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { overrideScore, overrideEsi, reason, justificationCategory } = req.body;
-
-    if (!reason || !justificationCategory) {
-      res.status(400).json({
-        success: false,
-        error: 'Clinical justification category and explanatory reason are strictly mandatory under HIPAA regulations.',
+    if (assignedRoomId) {
+      io.emit('patient:called', {
+        eventType: 'patient:called',
+        patientToken: updated.displayToken,
+        roomName: updated.assignedRoomName,
+        message: `Token ${updated.displayToken} called to ${updated.assignedRoomName}`,
       });
-      return;
     }
 
-    const updated = await db.overridePriority(id, {
-      overrideScore: overrideScore !== undefined ? Number(overrideScore) : undefined,
-      overrideEsi: overrideEsi !== undefined ? Number(overrideEsi) : undefined,
-      reason, justificationCategory,
+    res.json({ success: true, data: sanitizePatientForStaff(updated) });
+  })
+);
+
+app.post(
+  '/api/queue/:id/override-priority',
+  authMiddleware,
+  roleMiddleware(OVERRIDE_ROLES),
+  validateBody(overridePrioritySchema),
+  asyncHandler(async (req, res) => {
+    const { overrideScore, overrideEsi, reason, justificationCategory } = req.validatedBody;
+    const updated = await db.overridePriority(req.params.id, {
+      overrideScore,
+      overrideEsi,
+      reason,
+      justificationCategory,
       user: req.user,
     });
 
-    if (!updated) {
-      res.status(404).json({ success: false, error: 'Patient not found' });
-      return;
-    }
+    if (!updated) throw new AppError('Patient not found', 404, 'PATIENT_NOT_FOUND');
 
     broadcastQueueUpdate({
-      eventType: 'priority:overridden',
+      eventType: 'override:applied',
       patientToken: updated.displayToken,
-      message: `Manual Priority Override applied to ${updated.displayToken}: ${justificationCategory}`,
+      message: `Priority override applied to ${updated.displayToken}: ${justificationCategory}`,
+    });
+
+    res.json({ success: true, data: sanitizePatientForStaff(updated) });
+  })
+);
+
+app.get(
+  '/api/providers',
+  authMiddleware,
+  asyncHandler(async (_req, res) => {
+    const data = await db.getProviders();
+    res.json({ success: true, data });
+  })
+);
+
+app.get(
+  '/api/rooms',
+  authMiddleware,
+  asyncHandler(async (_req, res) => {
+    const data = await db.getRooms();
+    res.json({ success: true, data });
+  })
+);
+
+app.patch(
+  '/api/rooms/:id',
+  authMiddleware,
+  roleMiddleware(STAFF_ROLES),
+  validateBody(roomUpdateSchema),
+  asyncHandler(async (req, res) => {
+    const updated = await db.updateRoom(req.params.id, req.validatedBody);
+    if (!updated) throw new AppError('Room bay not found', 404, 'ROOM_NOT_FOUND');
+
+    broadcastQueueUpdate({
+      eventType: 'room:assigned',
+      room: updated,
+      message: `${updated.name} status changed to ${updated.status}`,
     });
 
     res.json({ success: true, data: updated });
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
+  })
+);
 
-// Providers & Rooms
-app.get('/api/providers', authMiddleware, async (req, res) => {
-  try {
-    const data = await db.getProviders();
+app.get(
+  '/api/analytics',
+  authMiddleware,
+  roleMiddleware(STAFF_ROLES),
+  asyncHandler(async (req, res) => {
+    const { range, startDate, endDate } = req.query;
+    const data = await db.getAnalytics({ range, startDate, endDate });
     res.json({ success: true, data });
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
+  })
+);
 
-app.get('/api/rooms', authMiddleware, async (req, res) => {
-  try {
-    const data = await db.getRooms();
-    res.json({ success: true, data });
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
-
-// Analytics
-app.get('/api/analytics', authMiddleware, async (req, res) => {
-  try {
-    const data = await db.getAnalytics();
-    res.json({ success: true, data });
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
-
-// Known system demo accounts for seamless multi-role access
-const DEMO_ACCOUNTS = [
-  { id: 'prov-admin',      name: 'Jane Admin',          role: 'Administrator',       departmentId: 'dept-ed',    email: 'admin@mediqueue.com' },
-  { id: 'prov-supervisor', name: 'Dr. Sam Okonkwo',     role: 'Clinical Supervisor', departmentId: 'dept-trauma',email: 'supervisor@mediqueue.com' },
-  { id: 'prov-doctor',     name: 'Dr. Aisha Kapoor',    role: 'Clinical Provider',   departmentId: 'dept-ed',    email: 'doctor@mediqueue.com' },
-  { id: 'prov-nurse',      name: 'Marcus Chen, RN',     role: 'Charge Nurse',        departmentId: 'dept-ed',    email: 'nurse@mediqueue.com' },
-  { id: 'prov-reception',  name: 'Priya Sharma',        role: 'Hospital Operations', departmentId: 'dept-ed',    email: 'reception@mediqueue.com' },
-  { id: 'prov-staff',      name: 'John Staff, RN',      role: 'Clinical Provider',   departmentId: 'dept-uc',    email: 'staff@mediqueue.com' },
-  { id: 'pat-1',           name: 'Demo Patient',        role: 'Patient',             departmentId: 'dept-ed',    email: 'patient@mediqueue.com' },
-];
-
-// Auth & Registration
-app.post('/api/auth/login', async (req, res) => {
-  try {
-    const { email } = req.body;
-    const cleanEmail = email?.trim().toLowerCase() || '';
-
-    // 1. Check known system demo accounts by full email, ID, or role keyword
-    let user = DEMO_ACCOUNTS.find(a => 
-      a.email.toLowerCase() === cleanEmail || 
-      a.id.toLowerCase() === cleanEmail ||
-      (cleanEmail.includes('admin') && a.role === 'Administrator') ||
-      (cleanEmail.includes('supervisor') && a.role === 'Clinical Supervisor') ||
-      (cleanEmail.includes('doctor') && a.email.includes('doctor')) ||
-      (cleanEmail.includes('nurse') && a.role === 'Charge Nurse') ||
-      (cleanEmail.includes('reception') && a.role === 'Hospital Operations') ||
-      (cleanEmail.includes('patient') && a.role === 'Patient')
-    );
-
-    // 2. Check Database Providers if not matched in demo accounts
-    if (!user) {
-      const providers = await db.getProviders();
-      user = providers.find(p => p.email?.toLowerCase() === cleanEmail || p.id?.toLowerCase() === cleanEmail);
-    }
-
-    // 3. Check Database Patients by email
-    if (!user) {
-      const patient = await db.getPatientByEmail(cleanEmail);
-      if (patient) {
-        user = {
-          id: patient.id,
-          name: patient.phi?.legalFullName || patient.displayToken,
-          role: 'Patient',
-          email: cleanEmail,
-        };
-      }
-    }
-    
-    if (user) {
-      const token = generateToken(user);
-      res.json({ success: true, data: { user, token } });
-    } else {
-      res.status(401).json({ success: false, error: 'Invalid credentials. Please select one of the hospital demo roles.' });
-    }
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
-
-app.post('/api/auth/register', async (req, res) => {
-  try {
-    const { firstName, lastName, email, npi, department, facility, password, role } = req.body;
-    
-    const newProvider = await db.registerProvider({
-      name: `${firstName} ${lastName}`, email, npi,
-      departmentId: department, facility,
-      role: role === 'clinical' ? 'Clinical Provider' : 'Hospital Operations',
-    });
-    
-    const token = generateToken(newProvider);
-    res.json({ success: true, data: { user: newProvider, token } });
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
-
-// Audit Logs
-app.get('/api/audit-logs', authMiddleware, async (req, res) => {
-  try {
+app.get(
+  '/api/audit-logs',
+  authMiddleware,
+  roleMiddleware(ADMIN_ROLES),
+  asyncHandler(async (_req, res) => {
     const data = await db.getAuditLogs();
     res.json({ success: true, data });
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
+  })
+);
 
-// Simulate Live Arrival / Surge Trigger
-app.post('/api/simulate-arrival', authMiddleware, async (req, res) => {
-  try {
-    const { type, departmentId } = req.body;
-    const deptId = departmentId || 'dept-ed';
-
+app.post(
+  '/api/simulate-arrival',
+  authMiddleware,
+  roleMiddleware(CLINICAL_ROLES),
+  validateBody(simulateSchema),
+  asyncHandler(async (req, res) => {
+    const { type, departmentId } = req.validatedBody;
     const isAmbulance = type === 'ambulance';
-    const displayToken = await db.checkInPatient({
-      legalFullName: isAmbulance ? 'EMS Trauma Arrival' : 'Walk-in Emergent Patient',
-      dateOfBirth: '1985-05-15',
-      departmentId: deptId,
+
+    const created = await db.checkInPatient({
+      legalFullName: isAmbulance ? '108 EMS Trauma Inbound' : 'Walk-In Emergent Case',
+      dateOfBirth: '1982-05-15',
+      age: isAmbulance ? 52 : 63,
+      sex: isAmbulance ? 'M' : 'F',
+      isSeniorCitizen: !isAmbulance,
+      departmentId,
       chiefComplaint: isAmbulance
-        ? 'Direct Inbound EMS: Suspected acute ST-elevation myocardial infarction with diaphoresis'
-        : 'Acute sudden severe headache (10/10 worst of life), photophobia, elevated BP',
+        ? '108 EMS Inbound: Suspected acute anterior wall STEMI with diaphoresis'
+        : 'Sudden onset severe headache (10/10), photophobia, BP 168/102',
       esiLevel: isAmbulance ? 1 : 2,
       vitals: isAmbulance
         ? { heartRate: 118, bloodPressureSystolic: 172, bloodPressureDiastolic: 104, oxygenSaturation: 93, respiratoryRate: 24, temperature: 98.8, painScore: 9 }
@@ -480,56 +564,65 @@ app.post('/api/simulate-arrival', authMiddleware, async (req, res) => {
       recordedBy: req.user,
     });
 
+    const staffDto = sanitizePatientForStaff(created);
+
     broadcastQueueUpdate({
-      eventType: 'patient:checkin',
-      patientToken: displayToken.displayToken,
-      message: `${isAmbulance ? '🚨 AMBULANCE' : '⚡ Urgent'} arrived: ${displayToken.displayToken} (ESI ${displayToken.esiLevel})`,
+      eventType: 'patient:created',
+      patientToken: created.displayToken,
+      patient: staffDto,
+      message: `${isAmbulance ? '108 EMS Arrival' : 'Urgent Walk-In'}: ${created.displayToken} (ESI ${created.esiLevel})`,
     });
 
-    res.json({ success: true, data: displayToken });
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
+    res.status(201).json({ success: true, data: staffDto });
+  })
+);
 
-// Reset seed data
-app.post('/api/reset-data', authMiddleware, async (req, res) => {
-  try {
+app.post(
+  '/api/reset-data',
+  authMiddleware,
+  roleMiddleware(['Administrator']),
+  asyncHandler(async (_req, res) => {
     await db.seedInitialData();
     broadcastQueueUpdate({
       eventType: 'system:reset',
-      message: 'System queue and departments reset to initial state',
+      message: 'System queue and departments reset to initial seed state',
     });
     res.json({ success: true, message: 'Database reset to initial seed' });
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
+  })
+);
 
-// Vite Middleware & Static Serving Setup
+// Catch unmatched /api/* routes before SPA fallback
+app.use('/api/*', notFoundHandler);
+
+// Vite Middleware & Static Serving
 async function startServer() {
-  const initialPort = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
-
-  // Connect to MongoDB Database!
   await db.connect();
 
-  if (process.env.NODE_ENV !== 'production') {
+  if (config.nodeEnv !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        ws: process.env.DISABLE_HMR === 'true' ? false : { server },
+        hmr: process.env.DISABLE_HMR === 'true' ? false : true,
+      },
       appType: 'spa',
       root: path.resolve(__dirname, '../../client'),
     });
     app.use(vite.middlewares);
   } else {
     app.use(express.static(path.resolve(__dirname, '../../client/dist')));
-    app.get('*', (req, res) => {
+    app.get('*', (_req, res) => {
       res.sendFile(path.resolve(__dirname, '../../client/dist', 'index.html'));
     });
   }
 
+  // Centralized Error Handler
+  app.use(errorHandler);
+
   const startWithRetry = (port) => {
-    server.listen(port, '0.0.0.0')
+    server
+      .listen(port, '0.0.0.0')
       .once('error', (err) => {
         if (err.code === 'EADDRINUSE') {
           console.log(`Port ${port} is in use, trying port ${port + 1}...`);
@@ -540,12 +633,11 @@ async function startServer() {
       })
       .once('listening', () => {
         const actualPort = server.address().port;
-        console.log(`\n🚀 PulseFlow Hospital Server successfully running!`);
-        console.log(`🌐 Local URL: http://localhost:${actualPort}\n`);
+        console.log(`\nPulseFlow Emergency Server running at http://localhost:${actualPort}\n`);
       });
   };
 
-  startWithRetry(initialPort);
+  startWithRetry(config.port);
 }
 
 startServer();

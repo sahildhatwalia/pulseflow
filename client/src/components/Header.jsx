@@ -58,7 +58,7 @@ export function Header({
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300">
             <span className="inline-block w-2 h-2 rounded-full bg-teal-500 dark:bg-cyan-400 animate-pulse"></span>
-            <span>Hospital Queue Prediction System · Telemetry Engine</span>
+            <span>PulseFlow · Telemetry Engine</span>
           </div>
           <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">•</span>
           <div className="hidden sm:flex items-center gap-1">
@@ -144,7 +144,7 @@ export function Header({
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white font-sans">
-                Hospital Queue Prediction System
+                PulseFlow
               </h1>
               <span className="text-[11px] bg-teal-50 text-teal-700 border border-teal-200 dark:bg-cyan-950 dark:text-cyan-300 dark:border-cyan-800/80 px-2 py-0.5 rounded font-mono font-semibold">
                 Predictive AI Engine

@@ -32,6 +32,7 @@ export function PatientDisplayView({
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [newlyCreatedToken, setNewlyCreatedToken] = useState(null);
+  const [renderNow] = useState(() => Date.now());
 
   const deptPatients = patients.filter(
     p => p.departmentId === department.id && p.status !== 'discharged'
@@ -121,7 +122,7 @@ export function PatientDisplayView({
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-              <span className="text-teal-700 dark:text-cyan-400">Hospital Queue Prediction System</span>
+              <span className="text-teal-700 dark:text-cyan-400">PulseFlow</span>
               <span className="text-slate-400 font-normal">|</span>
               <span>{department.name || 'Emergency Department'} Lobby Board</span>
             </h2>
@@ -313,7 +314,7 @@ export function PatientDisplayView({
                   const isNext = index === 0;
                   const arrivalTs = new Date(patient.arrivalTime || patient.checkInTime).getTime();
                   const elapsedWait = Number.isFinite(arrivalTs)
-                    ? Math.max(0, Math.round((Date.now() - arrivalTs) / 60000))
+                    ? Math.max(0, Math.round((renderNow - arrivalTs) / 60000))
                     : 0;
 
                   return (
